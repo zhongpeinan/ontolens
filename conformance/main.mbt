@@ -190,11 +190,46 @@ fn run_fixture(mode : String, input : String, baseline : String?) -> Json raise 
 }
 
 ///|
+fn verify_fixture(input : String, contract_json : String) -> Json {
+  let snapshot = match decode_fixture("ir", input) {
+    Ok(snapshot) => snapshot
+    Err(diagnostics) => return failure(diagnostics)
+  }
+  match @verify.parse_contract(contract_json) {
+    Invalid(diagnostics) =>
+      {
+        "ok": false,
+        "diagnostics": @verify.contract_diagnostics_json(diagnostics),
+      }
+    Parsed(contract) => {
+      let findings = @verify.evaluate(
+        @index.SemanticIndex::new(snapshot),
+        contract,
+      )
+      {
+        "ok": true,
+        "findings": @verify.findings_json(findings),
+        "blocking": @verify.exit_code(findings) != 0,
+      }
+    }
+  }
+}
+
+///|
 fn main {
   let args = @env.args()
   guard args.search("ONTOLENS_FIXTURE") is Some(start) &&
     args.length() >= start + 3 else {
-    abort("Expected ONTOLENS_FIXTURE <ir|telora> <input-json> [baseline-json]")
+    abort(
+      "Expected ONTOLENS_FIXTURE <ir|telora|verify> <input-json> [comparison-or-contract-json]",
+    )
+  }
+  if args[start + 1] == "verify" {
+    guard args.length() == start + 4 else {
+      abort("Expected ONTOLENS_FIXTURE verify <input-json> <contract-json>")
+    }
+    println(verify_fixture(args[start + 2], args[start + 3]).stringify())
+    return
   }
   let baseline = if args.length() > start + 3 {
     Some(args[start + 3])

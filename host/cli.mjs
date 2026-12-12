@@ -1,14 +1,16 @@
 import fs from "node:fs/promises";
-import { inspectTeloraWasm } from "./telora_host.mjs";
+import { inspectTeloraWasm, lintTeloraWasm } from "./telora_host.mjs";
 
-const USAGE = "Usage: ontolens inspect <model.wasm> [--entity <id> | --relation <id>] [--json]";
+const USAGE = "Usage: ontolens inspect <model.wasm> [--entity <id> | --relation <id>] [--json]\n" +
+  "       ontolens lint <model.wasm> --contract <contract.json> [--json]";
 
 function parseArgs([command, ...args]) {
-  if (command !== "inspect") {
-    throw new Error("expected the inspect command");
+  if (command !== "inspect" && command !== "lint") {
+    throw new Error("expected inspect or lint");
   }
 
   let artifact;
+  let contract;
   let json = false;
   let selector = { kind: "overview" };
   let positionalOnly = false;
@@ -20,7 +22,11 @@ function parseArgs([command, ...args]) {
     } else if (!positionalOnly && arg === "--json") {
       if (json) throw new Error("--json must appear only once");
       json = true;
-    } else if (selectorOption) {
+    } else if (command === "lint" && !positionalOnly && arg === "--contract") {
+      if (contract) throw new Error("duplicate --contract");
+      contract = args[++i];
+      if (!contract || contract.startsWith("-")) throw new Error("--contract requires a path");
+    } else if (command === "inspect" && selectorOption) {
       if (selector.kind !== "overview") {
         throw new Error("choose at most one selector (--entity or --relation)");
       }
@@ -39,7 +45,8 @@ function parseArgs([command, ...args]) {
   }
 
   if (!artifact) throw new Error("an artifact path is required");
-  return { artifact, json, selector };
+  if (command === "lint" && !contract) throw new Error("--contract is required");
+  return { artifact, json, selector, contract };
 }
 
 function displayString(value) {
@@ -168,8 +175,24 @@ function errorMessage(error) {
   return displayString(error instanceof Error ? error.message : String(error));
 }
 
+function formatLint({ source, findings, blocking }) {
+  const lines = [`Artifact SHA-256: ${source.sha256}`];
+  for (const finding of findings) {
+    const { rule, subject, verdict, required, expected, observed, coverage, evidence } = finding;
+    lines.push(
+      `${verdict} ${displayString(rule)} ${formatJson(subject)} (${required ? "required" : "optional"})`,
+      `  Expected: ${formatJson(expected)}`,
+      `  Observed: ${formatJson(observed)}`,
+      `  Coverage: ${coverage}`,
+      `  Evidence: ${formatJson(evidence)}`,
+    );
+  }
+  lines.push(blocking ? "Blocking" : "Non-blocking");
+  return lines.join("\n");
+}
+
 export async function main(args) {
-  const helpArgs = args[0] === "inspect" ? args.slice(1) : args;
+  const helpArgs = ["inspect", "lint"].includes(args[0]) ? args.slice(1) : args;
   if (helpArgs.length === 1 && ["--help", "-h"].includes(helpArgs[0])) {
     console.log(USAGE);
     return 0;
@@ -188,7 +211,31 @@ export async function main(args) {
     bytes = await fs.readFile(options.artifact);
   } catch (error) {
     console.error(`read error [${error.code ?? "read_failed"}]: ${errorMessage(error)}`);
-    return 1;
+    return options.contract ? 2 : 1;
+  }
+
+  if (options.contract) {
+    let contract;
+    try {
+      contract = new TextDecoder("utf-8", { fatal: true }).decode(await fs.readFile(options.contract));
+    } catch (error) {
+      console.error(`contract read error: ${errorMessage(error)}`);
+      return 2;
+    }
+    try {
+      const result = await lintTeloraWasm(bytes, contract);
+      if (!result.ok) {
+        for (const { stage = "contract", code, path, message } of result.diagnostics) {
+          console.error(`${stage} error [${code}] at ${formatJson(path)}: ${displayString(message)}`);
+        }
+        return 2;
+      }
+      console.log(options.json ? JSON.stringify(result.report) : formatLint(result.report));
+      return result.report.blocking ? 1 : 0;
+    } catch (error) {
+      console.error(`lint error [bridge_failed]: ${errorMessage(error)}`);
+      return 2;
+    }
   }
 
   try {

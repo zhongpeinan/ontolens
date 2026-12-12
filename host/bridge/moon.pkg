@@ -4,6 +4,7 @@ import {
   "zhongpeinan/ontolens/diagnostic",
   "zhongpeinan/ontolens/index",
   "zhongpeinan/ontolens/model",
+  "zhongpeinan/ontolens/verify",
 }
 
 supported_targets = "js"

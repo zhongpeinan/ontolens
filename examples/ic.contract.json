@@ -1,0 +1,55 @@
+{
+  "format": "ontolens.contract",
+  "version": 1,
+  "roles": [
+    {
+      "id": "link_participants",
+      "required_subjects": ["port"]
+    },
+    {
+      "id": "vendor_reportable_devices",
+      "required_subjects": ["network_device", "source_FCSwitchDevice"],
+      "bindings": [
+        {"dataset": "network_device", "vendor_dimension": "device_manufacturer"},
+        {"dataset": "source_FCSwitchDevice", "vendor_dimension": "manufacturer"}
+      ]
+    },
+    {
+      "id": "kpi_clocks",
+      "required_subjects": ["ap_radio_ssid_kpi"],
+      "bindings": [
+        {"dataset": "ap_radio_ssid_kpi", "clock_dimension": "ap_ssid_sample_time"}
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "endpoint_coverage",
+      "role": "link_participants",
+      "kind": "az_coverage",
+      "hub": "physical_link",
+      "a_role": "a_port_dn",
+      "z_role": "z_port_dn"
+    },
+    {
+      "id": "endpoint_parity",
+      "role": "link_participants",
+      "kind": "az_parity",
+      "hub": "physical_link",
+      "a_role": "a_port_dn",
+      "z_role": "z_port_dn",
+      "field_pairs": [{"a": "a_port_dn", "z": "z_port_dn"}]
+    },
+    {
+      "id": "vendor_groupable",
+      "role": "vendor_reportable_devices",
+      "kind": "vendor_groupable"
+    },
+    {
+      "id": "kpi_clock",
+      "role": "kpi_clocks",
+      "kind": "kpi_clock",
+      "required_operators": ["Eq", "Ge", "Lt"]
+    }
+  ]
+}

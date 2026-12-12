@@ -7,6 +7,7 @@ import {
   "zhongpeinan/ontolens/index",
   "zhongpeinan/ontolens/model",
   "zhongpeinan/ontolens/validation",
+  "zhongpeinan/ontolens/verify",
 }
 
 pkgtype(kind: "executable")

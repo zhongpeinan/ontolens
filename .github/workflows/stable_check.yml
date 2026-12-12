@@ -57,3 +57,4 @@ jobs:
           moon build --target js
           node --test host/*.test.mjs
           node --test conformance/observe.test.mjs
+          node --test conformance/verify.test.mjs
