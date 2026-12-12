@@ -1,0 +1,13 @@
+import {
+  "moonbitlang/core/immut/sorted_map",
+  "zhongpeinan/ontolens/model",
+  "zhongpeinan/ontolens/validation",
+}
+
+import {
+  "zhongpeinan/ontolens/adapter/telora",
+} for "test"
+
+options(
+  targets: { "ic_test.mbt": [ "js" ] },
+)

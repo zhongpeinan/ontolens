@@ -1,0 +1,57 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhongpeinan/ontolens/index"
+
+import {
+  "moonbitlang/core/debug",
+  "zhongpeinan/ontolens/model",
+  "zhongpeinan/ontolens/validation",
+}
+
+// Values
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub struct CoverageEvidence {
+  coverage : @model.Coverage
+  at : @model.EvidencePaths
+  reason : @model.UnavailableReason?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Lookup[T] {
+  Found(T, at~ : @model.EvidencePaths)
+  Absent(CoverageEvidence)
+  Unobserved(CoverageEvidence)
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Query[T] {
+  items : ReadOnlyArray[T]
+  evidence : CoverageEvidence
+}
+
+pub struct SemanticIndex {
+  // private fields
+}
+pub fn SemanticIndex::dataset(Self, @model.DatasetRef) -> Lookup[@model.Dataset]
+pub fn SemanticIndex::datasets(Self) -> Query[@model.Dataset]
+pub fn SemanticIndex::dimension(Self, @model.DimensionRef) -> Lookup[@model.Dimension]
+pub fn SemanticIndex::dimensions(Self, @model.DatasetRef) -> Query[@model.Dimension]
+pub fn SemanticIndex::field(Self, @model.FieldRef) -> Lookup[@model.Field]
+pub fn SemanticIndex::fields(Self, @model.DatasetRef) -> Query[@model.Field]
+pub fn SemanticIndex::incoming(Self, @model.DatasetRef) -> Query[@model.Relation]
+pub fn SemanticIndex::link(Self, @model.LinkRef) -> Lookup[@model.Link]
+pub fn SemanticIndex::links(Self) -> Query[@model.Link]
+pub fn SemanticIndex::measure(Self, @model.MeasureRef) -> Lookup[@model.Measure]
+pub fn SemanticIndex::measures(Self, @model.DatasetRef) -> Query[@model.Measure]
+pub fn SemanticIndex::new(@validation.ValidatedSnapshot) -> Self
+pub fn SemanticIndex::outgoing(Self, @model.DatasetRef) -> Query[@model.Relation]
+pub fn SemanticIndex::relation(Self, @model.RelationRef) -> Lookup[@model.Relation]
+pub fn SemanticIndex::relations(Self) -> Query[@model.Relation]
+pub fn SemanticIndex::validated_snapshot(Self) -> @validation.ValidatedSnapshot
+
+// Type aliases
+
+// Traits
