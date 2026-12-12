@@ -173,6 +173,11 @@ test("extracts and adapts valid synthetic Wasm without instantiating module", as
   assert.equal(res.snapshot.relations.coverage, "partial");
   assert.equal(res.snapshot.relations.items.length, 1);
 
+  const alarmDs = res.snapshot.datasets.items.find((d) => d.id[1] === "alarm");
+  assert.deepEqual(alarmDs.subjects.value, [
+    { entity: "Alarm", field: ["field", "alarm", "id"] },
+  ]);
+
   const rel = res.snapshot.relations.items[0];
   assert.equal(rel.key.value.op, "prefer");
   assert.equal(rel.guard.value.op, "comparison");
@@ -280,6 +285,12 @@ test(
     assert.deepEqual(snapLinkIds, rawLinkIds);
     assert.deepEqual(snapDimKeys, rawDimKeys);
     assert.deepEqual(snapMeasKeys, rawMeasKeys);
+
+    const netDev = snap.datasets.items.find((d) => d.id[1] === "network_device");
+    assert.ok(netDev);
+    assert.deepEqual(netDev.subjects.value, [
+      { entity: "Device", field: ["field", "network_device", "id"] },
+    ]);
 
     // Check alarm_main_network_device
     const alarmRel = snap.relations.items.find(

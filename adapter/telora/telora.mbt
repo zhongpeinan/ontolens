@@ -116,6 +116,7 @@ fn[T] lift_model(
         EmptyIdentifier(..) | EmptyToken(..) => "empty_value"
         EmptyMatchInputs(..) | EmptyGuardInputs(..) => "invalid_arity"
         DuplicateKey(..) => "duplicate_json_key"
+        LossyNumber(..) => "lossy_number"
         _ => "invalid_value"
       }
       raise fail_adapt(code~, path~, subject?, message=repr(err))
@@ -207,20 +208,44 @@ fn require_field(
 }
 
 ///|
-fn to_json_value(json : Json) -> @model.JsonValue {
-  @model.JsonValue::from_json(json)
+fn to_json_value(
+  json : Json,
+  path : @model.JsonPointer,
+) -> @model.JsonValue raise AdaptFail {
+  match json {
+    Null => @model.JsonValue::null()
+    True => @model.JsonValue::boolean(true)
+    False => @model.JsonValue::boolean(false)
+    Number(n, repr~) =>
+      lift_model(() => @model.JsonValue::number(n, repr?), path~)
+    String(s) => @model.JsonValue::string(s)
+    Array(items) => {
+      let out : Array[@model.JsonValue] = []
+      for i, item in items {
+        out.push(to_json_value(item, @diagnostic.pointer_index(path, i)))
+      }
+      @model.JsonValue::array(out)
+    }
+    Object(entries) => {
+      let pairs : Array[(String, @model.JsonValue)] = []
+      for k, v in entries {
+        pairs.push((k, to_json_value(v, @diagnostic.pointer_child(path, k))))
+      }
+      lift_model(() => @model.JsonValue::object(pairs), path~)
+    }
+  }
 }
 
 ///|
-fn profile_payload(json : Json) -> @model.ProfilePayload raise AdaptFail {
-  @model.ProfilePayload::new(profile=telora_profile, raw=to_json_value(json)) catch {
-    err =>
-      raise fail_adapt(
-        code="invalid_value",
-        path=@model.JsonPointer::root(),
-        message=repr(err),
-      )
-  }
+fn profile_payload(
+  json : Json,
+  path : @model.JsonPointer,
+) -> @model.ProfilePayload raise AdaptFail {
+  let raw = to_json_value(json, path)
+  lift_model(
+    () => @model.ProfilePayload::new(profile=telora_profile, raw~),
+    path~,
+  )
 }
 
 ///|
@@ -288,7 +313,7 @@ fn lower_type_descriptor(
   match json {
     String(name) =>
       lift_model(() => @model.TypeDescriptor::nominal(name), path~)
-    Object(_) => @model.TypeDescriptor::structured(profile_payload(json))
+    Object(_) => @model.TypeDescriptor::structured(profile_payload(json, path))
     _ =>
       raise fail_adapt(
         code="invalid_type",
@@ -299,7 +324,10 @@ fn lower_type_descriptor(
 }
 
 ///|
-fn lower_cardinality(json : Json) -> @model.Cardinality raise AdaptFail {
+fn lower_cardinality(
+  json : Json,
+  path : @model.JsonPointer,
+) -> @model.Cardinality raise AdaptFail {
   match json {
     String(tag) =>
       match tag {
@@ -307,23 +335,26 @@ fn lower_cardinality(json : Json) -> @model.Cardinality raise AdaptFail {
         "One" | "Required" | "ExactlyOne" => @model.Cardinality::One
         "Many0" | "Many" | "ZeroOrMore" => @model.Cardinality::ZeroOrMore
         "Many1" | "OneOrMore" => @model.Cardinality::OneOrMore
-        _ => @model.Cardinality::Opaque(profile_payload(json))
+        _ => @model.Cardinality::Opaque(profile_payload(json, path))
       }
-    _ => @model.Cardinality::Opaque(profile_payload(json))
+    _ => @model.Cardinality::Opaque(profile_payload(json, path))
   }
 }
 
 ///|
-fn lower_link_direction(json : Json) -> @model.LinkDirection raise AdaptFail {
+fn lower_link_direction(
+  json : Json,
+  path : @model.JsonPointer,
+) -> @model.LinkDirection raise AdaptFail {
   match json {
     String(tag) =>
       match tag {
         "Undirected" => @model.LinkDirection::Undirected
         "Directed" => @model.LinkDirection::AToZ
         "Bidirectional" => @model.LinkDirection::Bidirectional
-        _ => @model.LinkDirection::Opaque(profile_payload(json))
+        _ => @model.LinkDirection::Opaque(profile_payload(json, path))
       }
-    _ => @model.LinkDirection::Opaque(profile_payload(json))
+    _ => @model.LinkDirection::Opaque(profile_payload(json, path))
   }
 }
 
@@ -425,18 +456,22 @@ fn lower_match_key(
       )
       @model.MatchKey::prefer(primary~, fallback~)
     }
-    _ => @model.MatchKey::opaque_(profile_payload(json))
+    _ => @model.MatchKey::opaque_(profile_payload(json, path))
   }
 }
 
 ///|
-fn lower_guard_input(json : Json) -> @model.TypedLiteral raise AdaptFail {
+fn lower_guard_input(
+  json : Json,
+  path : @model.JsonPointer,
+) -> @model.TypedLiteral raise AdaptFail {
   match json {
     Null => @model.TypedLiteral::null()
     True => @model.TypedLiteral::boolean(true)
     False => @model.TypedLiteral::boolean(false)
     String(s) => @model.TypedLiteral::string(s)
-    Number(n, repr~) => @model.TypedLiteral::number(n, repr?)
+    Number(n, repr~) =>
+      lift_model(() => @model.TypedLiteral::number(n, repr?), path~)
     Object(map) if map.length() == 1 =>
       match map.get("Text") {
         Some(String(s)) => @model.TypedLiteral::string(s)
@@ -449,25 +484,36 @@ fn lower_guard_input(json : Json) -> @model.TypedLiteral raise AdaptFail {
                 Some(String(s)) => {
                   let parsed = @string.parse_int64(s, radix=10) catch {
                     _ =>
-                      return @model.TypedLiteral::profile(profile_payload(json))
+                      return @model.TypedLiteral::profile(
+                        profile_payload(json, path),
+                      )
                   }
                   @model.TypedLiteral::int(parsed)
                 }
                 _ =>
                   match map.get("Number") {
                     Some(Number(n, repr~)) =>
-                      @model.TypedLiteral::number(n, repr?)
+                      lift_model(
+                        () => @model.TypedLiteral::number(n, repr?),
+                        path=@diagnostic.pointer_child(path, "Number"),
+                      )
                     _ =>
                       match map.get("Float") {
                         Some(Number(n, repr~)) =>
-                          @model.TypedLiteral::number(n, repr?)
-                        _ => @model.TypedLiteral::profile(profile_payload(json))
+                          lift_model(
+                            () => @model.TypedLiteral::number(n, repr?),
+                            path=@diagnostic.pointer_child(path, "Float"),
+                          )
+                        _ =>
+                          @model.TypedLiteral::profile(
+                            profile_payload(json, path),
+                          )
                       }
                   }
               }
           }
       }
-    _ => @model.TypedLiteral::profile(profile_payload(json))
+    _ => @model.TypedLiteral::profile(profile_payload(json, path))
   }
 }
 
@@ -584,13 +630,16 @@ fn lower_guard_expr(
         () => @model.FieldRef::new(dataset_id=default_ds, local_id=field_name),
         path=f_ptr,
       )
-      let input = lower_guard_input(in_json)
+      let input = lower_guard_input(
+        in_json,
+        @diagnostic.pointer_child(path, "input"),
+      )
       lift_model(
         () => @model.Guard::comparison(operand~, operator~, input~),
         path=op_ptr,
       )
     }
-    _ => @model.Guard::opaque_(profile_payload(json))
+    _ => @model.Guard::opaque_(profile_payload(json, path))
   }
 }
 
@@ -1082,11 +1131,13 @@ fn lower_measure(
           None,
           at=@model.EvidencePaths::single(@diagnostic.pointer_child(m_ptr, key)),
         )
-      Some(v) =>
+      Some(v) => {
+        let p = @diagnostic.pointer_child(m_ptr, key)
         @model.Fact::known(
-          Some(profile_payload(v)),
-          at=@model.EvidencePaths::single(@diagnostic.pointer_child(m_ptr, key)),
+          Some(profile_payload(v, p)),
+          at=@model.EvidencePaths::single(p),
         )
+      }
     }
   }
 
@@ -1144,21 +1195,63 @@ fn lower_dataset(
 
   let source = lower_optional_string(obj, "source", ds_ptr)
 
-  let subjects : @model.Fact[@model.TokenSet] = match obj.get("subjects") {
+  let subjects : @model.Fact[ReadOnlyArray[@model.SubjectBinding]] = match
+    obj.get("subjects") {
     None => @model.Fact::unavailable(@model.UnavailableReason::Omitted, at~)
     Some(subj_json) => {
       let subj_ptr = @diagnostic.pointer_child(ds_ptr, "subjects")
       let raw_items = expect_array(subj_json, subj_ptr)
-      let tokens : Array[String] = []
+      let bindings : Array[@model.SubjectBinding] = []
       for i, item in raw_items {
         let item_ptr = @diagnostic.pointer_index(subj_ptr, i)
         match item {
-          String(s) => tokens.push(s)
+          String(s) =>
+            bindings.push(
+              lift_model(
+                () => @model.SubjectBinding::new(entity=s),
+                path=item_ptr,
+                subject~,
+              ),
+            )
           Object(subj_obj) => {
             let (ent_json, ent_ptr) = require_field(
               subj_obj, "entity", item_ptr,
             )
-            tokens.push(expect_string(ent_json, ent_ptr))
+            let entity = expect_string(ent_json, ent_ptr)
+            let field : @model.FieldRef? = match subj_obj.get("field") {
+              None | Some(Null) => None
+              Some(String(fname)) => {
+                let fld_ptr = @diagnostic.pointer_child(item_ptr, "field")
+                Some(
+                  lift_model(
+                    () => {
+                      @model.FieldRef::new(dataset_id=ds_id_str, local_id=fname)
+                    },
+                    path=fld_ptr,
+                    subject~,
+                  ),
+                )
+              }
+              Some(_) =>
+                raise fail_adapt(
+                  code="invalid_type",
+                  path=@diagnostic.pointer_child(item_ptr, "field"),
+                  subject~,
+                  message="expected field name string or null for subject binding",
+                )
+            }
+            bindings.push(
+              lift_model(
+                () => {
+                  match field {
+                    Some(f) => @model.SubjectBinding::new(entity~, field=f)
+                    None => @model.SubjectBinding::new(entity~)
+                  }
+                },
+                path=ent_ptr,
+                subject~,
+              ),
+            )
           }
           _ =>
             raise fail_adapt(
@@ -1170,7 +1263,7 @@ fn lower_dataset(
         }
       }
       @model.Fact::known(
-        lift_model(() => @model.TokenSet::new(tokens), path=subj_ptr, subject~),
+        ReadOnlyArray::from_array(bindings),
         at=@model.EvidencePaths::single(subj_ptr),
       )
     }
@@ -1217,13 +1310,13 @@ fn lower_dataset(
           @diagnostic.pointer_child(ds_ptr, "scope"),
         ),
       )
-    Some(v) =>
+    Some(v) => {
+      let scope_ptr = @diagnostic.pointer_child(ds_ptr, "scope")
       @model.Fact::known(
-        Some(profile_payload(v)),
-        at=@model.EvidencePaths::single(
-          @diagnostic.pointer_child(ds_ptr, "scope"),
-        ),
+        Some(profile_payload(v, scope_ptr)),
+        at=@model.EvidencePaths::single(scope_ptr),
       )
+    }
   }
 
   let parent : @model.Fact[@model.DatasetRef?] = @model.Fact::unavailable(
@@ -1240,13 +1333,13 @@ fn lower_dataset(
           @diagnostic.pointer_child(ds_ptr, "clock"),
         ),
       )
-    Some(v) =>
+    Some(v) => {
+      let clock_ptr = @diagnostic.pointer_child(ds_ptr, "clock")
       @model.Fact::known(
-        Some(profile_payload(v)),
-        at=@model.EvidencePaths::single(
-          @diagnostic.pointer_child(ds_ptr, "clock"),
-        ),
+        Some(profile_payload(v, clock_ptr)),
+        at=@model.EvidencePaths::single(clock_ptr),
       )
+    }
   }
 
   let fields : @model.Listing[@model.Field] = match obj.get("fields") {
@@ -1384,7 +1477,7 @@ fn lower_relation(
         Some(v) => {
           let p = @diagnostic.pointer_child(card_ptr, "from")
           @model.Fact::known(
-            lower_cardinality(v),
+            lower_cardinality(v, p),
             at=@model.EvidencePaths::single(p),
           )
         }
@@ -1398,7 +1491,7 @@ fn lower_relation(
         Some(v) => {
           let p = @diagnostic.pointer_child(card_ptr, "to")
           @model.Fact::known(
-            lower_cardinality(v),
+            lower_cardinality(v, p),
             at=@model.EvidencePaths::single(p),
           )
         }
@@ -1507,7 +1600,7 @@ fn lower_link(
 
   let (dir_json, dir_ptr) = require_field(obj, "direction", lnk_ptr)
   let direction = @model.Fact::known(
-    lower_link_direction(dir_json),
+    lower_link_direction(dir_json, dir_ptr),
     at=@model.EvidencePaths::single(dir_ptr),
   )
 

@@ -509,6 +509,32 @@ pub fn validate(
       }
       _ => ()
     }
+
+    match ds.subjects {
+      Known(value=bindings, ..) => {
+        let subj_val_ptr = @diagnostic.pointer_child(
+          @diagnostic.pointer_child(ds_ptr, "subjects"),
+          "value",
+        )
+        for k, binding in bindings {
+          match binding.field {
+            Some(f_ref) if f_ref.owner() != ds.id =>
+              ctx.emit(
+                code="invalid_owner",
+                path=@diagnostic.pointer_child(
+                  @diagnostic.pointer_index(subj_val_ptr, k),
+                  "field",
+                ),
+                subject=ds_ref,
+                message="subject binding field must belong to dataset " +
+                  ds.id.dataset_id,
+              )
+            _ => ()
+          }
+        }
+      }
+      _ => ()
+    }
   }
 
   // Pass 2: check dataset-level dangling references.
@@ -542,6 +568,29 @@ pub fn validate(
             @diagnostic.pointer_index(grain_val_ptr, k),
             ds_ref,
           )
+        }
+      }
+      _ => ()
+    }
+    match ds.subjects {
+      Known(value=bindings, ..) => {
+        let subj_val_ptr = @diagnostic.pointer_child(
+          @diagnostic.pointer_child(ds_ptr, "subjects"),
+          "value",
+        )
+        for k, binding in bindings {
+          match binding.field {
+            Some(f_ref) =>
+              ctx.check_field_ref(
+                f_ref,
+                @diagnostic.pointer_child(
+                  @diagnostic.pointer_index(subj_val_ptr, k),
+                  "field",
+                ),
+                ds_ref,
+              )
+            None => ()
+          }
         }
       }
       _ => ()

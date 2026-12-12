@@ -72,9 +72,20 @@ test "adapts guarded Prefer, merged Or, compound to-guard, supplemental roles, a
   assert_eq(snap.relations.length(), 3)
   assert_eq(snap.links.length(), 2)
 
-  // Check device dataset details: grain order, unit symbol, empty scope vs omitted parent, omitted dimension capabilities
+  // Check device dataset details: subject bindings, grain order, unit symbol, empty scope vs omitted parent, omitted dimension capabilities
   let dev = snap.datasets.items()[1]
   assert_eq(dev.id, @model.DatasetRef::new("device"))
+  assert_eq(
+    dev.subjects.value(),
+    Some(
+      ReadOnlyArray::from_array([
+        @model.SubjectBinding::new(
+          entity="Device",
+          field=@model.FieldRef::new(dataset_id="device", local_id="id"),
+        ),
+      ]),
+    ),
+  )
   assert_eq(
     dev.grain.value(),
     Some(
@@ -212,17 +223,19 @@ test "adapts guarded Prefer, merged Or, compound to-guard, supplemental roles, a
 
 ///|
 test "reordered instructions update evidence pointers without changing model observations" {
+  let other_sha = "2222222222222222222222222222222222222222222222222222222222222222"
   let orig = @telora.adapt_telora_str(
     full_fixture_json(reordered=false),
     sha256=fixture_sha,
   )
   let reord = @telora.adapt_telora_str(
     full_fixture_json(reordered=true),
-    sha256=fixture_sha,
+    sha256=other_sha,
   )
   let snap_a = orig.snapshot().unwrap().as_snapshot()
   let snap_b = reord.snapshot().unwrap().as_snapshot()
   assert_not_eq(snap_a, snap_b)
+  assert_false(snap_a.same_artifact(snap_b))
   assert_true(snap_a.same_observation(snap_b))
   let rel_a = snap_a.relations.items()[0]
   let rel_b = snap_b.relations
@@ -357,4 +370,76 @@ test "adapter rejects invalid utf8, duplicates, unsupported profiles, conflicts,
     limits=@telora.Limits::new(max_expression_depth=1),
   )
   assert_eq(over_depth.diagnostics()[0].code, "resource_limit_exceeded")
+}
+
+///|
+test "subject binding mutation changes model observations even with identical digest" {
+  let make_doc = (subj_field : String) => {
+    "{\"version\":1,\"entries\":{\"ontology.knowledge\":{\"knowledge_contract\":\"ontology-knowledge-javascript-v1\",\"data\":{\"instructions\":[" +
+    "[\"dataset\",{\"id\":\"device\",\"kind\":\"Entity\",\"subjects\":[{\"entity\":\"Device\",\"field\":\"" +
+    subj_field +
+    "\"}],\"fields\":[{\"name\":\"id\",\"type\":\"String\",\"nullable\":false},{\"name\":\"alias\",\"type\":\"String\",\"nullable\":true}]}]," +
+    "[\"capabilities\",{\"dimensions\":[],\"measures\":[],\"relations\":[],\"links\":[]}]" +
+    "]}}}}"
+  }
+  let res_id = @telora.adapt_telora_str(make_doc("id"), sha256=fixture_sha)
+  let res_alias = @telora.adapt_telora_str(
+    make_doc("alias"),
+    sha256=fixture_sha,
+  )
+  assert_true(res_id.is_ok())
+  assert_true(res_alias.is_ok())
+  let snap_id = res_id.snapshot().unwrap().as_snapshot()
+  let snap_alias = res_alias.snapshot().unwrap().as_snapshot()
+  assert_true(snap_id.same_artifact(snap_alias))
+  assert_not_eq(snap_id, snap_alias)
+  assert_false(snap_id.same_observation(snap_alias))
+}
+
+///|
+test "adapter enforces same lossless numeric precision rules as codec" {
+  let make_guard_doc = (input_json : String) => {
+    "{\"version\":1,\"entries\":{\"ontology.knowledge\":{\"knowledge_contract\":\"ontology-knowledge-javascript-v1\",\"data\":{\"instructions\":[" +
+    "[\"dataset\",{\"id\":\"a\",\"kind\":\"Entity\",\"fields\":[{\"name\":\"id\",\"type\":\"String\",\"nullable\":false}]}]," +
+    "[\"capabilities\",{\"dimensions\":[],\"measures\":[],\"relations\":[{\"id\":\"r1\",\"from_dataset\":\"a\",\"to_dataset\":\"a\",\"cardinality\":{\"from\":\"Many0\",\"to\":\"One\"},\"guard\":{\"field\":\"id\",\"op\":\"Eq\",\"input\":" +
+    input_json +
+    "},\"key\":{\"op\":\"eq\",\"from\":\"id\",\"to\":\"id\"}}],\"links\":[]}]" +
+    "]}}}}"
+  }
+
+  for big in ["9007199254740992", "9007199254740993", "1e-400"] {
+    let res = @telora.adapt_telora_str(make_guard_doc(big), sha256=fixture_sha)
+    assert_false(res.is_ok())
+    assert_eq(res.diagnostics()[0].stage, @diagnostic.Stage::Adapt)
+    assert_eq(res.diagnostics()[0].code, "lossy_number")
+    assert_eq(
+      res.diagnostics()[0].path.raw,
+      "/entries/ontology.knowledge/data/instructions/1/1/relations/0/guard/input",
+    )
+  }
+
+  let res_wrapped = @telora.adapt_telora_str(
+    make_guard_doc("{\"Number\":9007199254740993}"),
+    sha256=fixture_sha,
+  )
+  assert_eq(res_wrapped.diagnostics()[0].code, "lossy_number")
+  assert_eq(
+    res_wrapped.diagnostics()[0].path.raw,
+    "/entries/ontology.knowledge/data/instructions/1/1/relations/0/guard/input/Number",
+  )
+
+  let lossy_sampling =
+    #|{"version":1,"entries":{"ontology.knowledge":{"knowledge_contract":"ontology-knowledge-javascript-v1","data":{"instructions":[
+    #|  ["dataset",{"id":"a","kind":"Entity","fields":[{"name":"id","type":"String","nullable":false}]}],
+    #|  ["capabilities",{"dimensions":[],"measures":[{"dataset":"a","id":"m1","anchor_field":"id","aggregate":"Count","sampling":{"limit":9007199254740993},"statistics":null}],"relations":[],"links":[]}]
+    #|]}}}}
+  let res_sampling = @telora.adapt_telora_str(
+    lossy_sampling,
+    sha256=fixture_sha,
+  )
+  assert_eq(res_sampling.diagnostics()[0].code, "lossy_number")
+  assert_eq(
+    res_sampling.diagnostics()[0].path.raw,
+    "/entries/ontology.knowledge/data/instructions/1/1/measures/0/sampling/limit",
+  )
 }

@@ -134,6 +134,39 @@ pub fn Measure::scoped_ref(self : Measure) -> ScopedRef {
 }
 
 ///|
+/// Anchored subject binding on a dataset, pairing a non-empty entity token with
+/// an optional dataset-owned field reference.
+#derive(Eq, Hash, Debug)
+pub struct SubjectBinding {
+  entity : String
+  field : FieldRef?
+}
+
+///|
+pub impl Compare for SubjectBinding with fn compare(self, other) {
+  let ord = compare_utf8(self.entity, other.entity)
+  if ord != 0 {
+    return ord
+  }
+  match (self.field, other.field) {
+    (None, None) => 0
+    (None, Some(_)) => -1
+    (Some(_), None) => 1
+    (Some(a), Some(b)) => Compare::compare(a, b)
+  }
+}
+
+///|
+/// Constructs a `SubjectBinding`, rejecting an empty `entity` token.
+pub fn SubjectBinding::new(
+  entity~ : String,
+  field? : FieldRef,
+) -> SubjectBinding raise ModelError {
+  ignore(require_non_empty(entity, kind="subject_entity"))
+  { entity, field, }
+}
+
+///|
 /// Published dataset record with ordered grain and child listings.
 #derive(Eq, Debug)
 pub struct Dataset {
@@ -143,7 +176,7 @@ pub struct Dataset {
   symbol : Fact[String]
   kind : Fact[String]
   source : Fact[String?]
-  subjects : Fact[TokenSet]
+  subjects : Fact[ReadOnlyArray[SubjectBinding]]
   grain : Fact[ReadOnlyArray[FieldRef]]
   scope : Fact[ProfilePayload?]
   parent : Fact[DatasetRef?]
@@ -162,7 +195,7 @@ pub fn Dataset::new(
   symbol~ : Fact[String],
   kind~ : Fact[String],
   source~ : Fact[String?],
-  subjects~ : Fact[TokenSet],
+  subjects~ : Fact[ReadOnlyArray[SubjectBinding]],
   grain~ : Fact[ReadOnlyArray[FieldRef]],
   scope~ : Fact[ProfilePayload?],
   parent~ : Fact[DatasetRef?],

@@ -194,10 +194,31 @@ pub fn[T] Fact::origins(
 }
 
 ///|
-/// Transforms a known fact's value while preserving evidence paths, origins, or unavailability.
+/// Transforms a known fact's value while preserving `at` (or unavailability).
+///
+/// Clears `origins` because an arbitrary value transformation may invalidate
+/// child-relative pointers; use `Fact::map_with_origins` when remapping them.
 pub fn[T, U] Fact::map(self : Fact[T], f : (T) -> U) -> Fact[U] {
   match self {
-    Known(value~, at~, origins~) => Known(value=f(value), at~, origins~)
+    Known(value~, at~, ..) =>
+      Known(value=f(value), at~, origins=@sorted_map.SortedMap::empty())
+    Unavailable(reason~, at~) => Unavailable(reason~, at~)
+  }
+}
+
+///|
+/// Transforms a known fact's value and explicitly remaps its child `origins`.
+pub fn[T, U] Fact::map_with_origins(
+  self : Fact[T],
+  f : (T) -> U,
+  remap_origins : (@sorted_map.SortedMap[JsonPointer, EvidencePaths]) -> @sorted_map.SortedMap[
+    JsonPointer,
+    EvidencePaths,
+  ],
+) -> Fact[U] {
+  match self {
+    Known(value~, at~, origins~) =>
+      Known(value=f(value), at~, origins=remap_origins(origins))
     Unavailable(reason~, at~) => Unavailable(reason~, at~)
   }
 }

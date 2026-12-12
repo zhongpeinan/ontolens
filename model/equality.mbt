@@ -241,13 +241,25 @@ pub fn Link::same_observation(self : Link, other : Link) -> Bool {
 }
 
 ///|
+/// Compares two `Source` values by underlying artifact digest (`sha256`).
+pub fn Source::same_artifact(self : Source, other : Source) -> Bool {
+  self.sha256 == other.sha256
+}
+
+///|
+/// Compares two `Snapshot` values by underlying artifact identity (`source.sha256`).
+pub fn Snapshot::same_artifact(self : Snapshot, other : Snapshot) -> Bool {
+  self.source.same_artifact(other.source)
+}
+
+///|
 /// Compares two `Snapshot` values on observed model facts and coverage levels,
-/// ignoring evidence pointers (`at`, `origins`) and listing order.
+/// ignoring source artifact metadata, evidence pointers (`at`, `origins`), and
+/// record listing order.
 pub fn Snapshot::same_observation(self : Snapshot, other : Snapshot) -> Bool {
   self.format == other.format &&
   self.version == other.version &&
   self.requires == other.requires &&
-  self.source == other.source &&
   same_listing_by_ref(
     self.datasets,
     other.datasets,

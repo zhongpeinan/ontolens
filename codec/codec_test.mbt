@@ -55,7 +55,12 @@ test "round-trip preserves unavailable reasons, known null vs omitted, reversed 
     symbol=@model.Fact::known("A", at=at_a),
     kind=@model.Fact::known("entity", at=at_a),
     source=@model.Fact::known(None, at=at_a),
-    subjects=@model.Fact::known(@model.TokenSet::empty(), at=at_a),
+    subjects=@model.Fact::known(
+      ReadOnlyArray::from_array([
+        @model.SubjectBinding::new(entity="A", field=f1),
+      ]),
+      at=at_a,
+    ),
     // Ordered grain: [f2, f1] must stay [f2, f1]
     grain=@model.Fact::known(ReadOnlyArray::from_array([f2, f1]), at=at_a),
     scope=@model.Fact::known(None, at=at_a),
@@ -82,7 +87,10 @@ test "round-trip preserves unavailable reasons, known null vs omitted, reversed 
     symbol=@model.Fact::known("B", at=at_b),
     kind=@model.Fact::known("entity", at=at_b),
     source=@model.Fact::known(None, at=at_b),
-    subjects=@model.Fact::known(@model.TokenSet::empty(), at=at_b),
+    subjects=@model.Fact::known(
+      ReadOnlyArray::from_array([@model.SubjectBinding::new(entity="B")]),
+      at=at_b,
+    ),
     grain=@model.Fact::known(ReadOnlyArray::from_array([f_b]), at=at_b),
     scope=@model.Fact::known(None, at=at_b),
     parent=@model.Fact::known(None, at=at_b),
@@ -172,14 +180,15 @@ test "compatible optional additions and minor versions decode without errors" {
 }
 
 ///|
-test "changing only evidence pointers preserves same_observation while breaking structural Eq" {
+test "changing only evidence pointers or source digest preserves same_observation while breaking Eq and same_artifact" {
   let json_a = minimal_snapshot_json()
+  let other_sha = "3333333333333333333333333333333333333333333333333333333333333333"
   let json_b = "{" +
     "\"format\":\"ontolens/model-ir\"," +
     "\"version\":{\"major\":1,\"minor\":1}," +
     "\"requires\":[]," +
     "\"source\":{\"sha256\":\"" +
-    test_sha +
+    other_sha +
     "\",\"profile\":\"fixture/v1\",\"revision\":null,\"adapter\":\"fixture/1.0\"}," +
     "\"datasets\":{\"coverage\":\"partial\",\"items\":[],\"reason\":\"redacted\",\"at\":[\"/alt/datasets\"]}," +
     "\"relations\":{\"coverage\":\"complete\",\"items\":[],\"at\":[\"/alt/relations\"]}," +
@@ -188,6 +197,7 @@ test "changing only evidence pointers preserves same_observation while breaking 
   let snap_a = @codec.decode_str(json_a).value().unwrap().as_snapshot()
   let snap_b = @codec.decode_str(json_b).value().unwrap().as_snapshot()
   assert_not_eq(snap_a, snap_b)
+  assert_false(snap_a.same_artifact(snap_b))
   assert_true(snap_a.same_observation(snap_b))
 }
 

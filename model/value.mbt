@@ -40,8 +40,103 @@ pub fn JsonValue::boolean(value : Bool) -> JsonValue {
 }
 
 ///|
-/// Returns a JSON number value, optionally preserving its source representation.
-pub fn JsonValue::number(value : Double, repr? : String) -> JsonValue {
+fn is_pure_integer_repr(repr : String) -> Bool {
+  if repr.is_empty() {
+    return false
+  }
+  let mut idx = 0
+  for c in repr {
+    if idx == 0 && c == '-' {
+      if repr.length() == 1 {
+        return false
+      }
+    } else if c < '0' || c > '9' {
+      return false
+    }
+    idx = idx + 1
+  }
+  true
+}
+
+///|
+fn exceeds_safe_double_int(repr : String) -> Bool {
+  if !is_pure_integer_repr(repr) {
+    return false
+  }
+  let buf = StringBuilder()
+  let mut started = false
+  let mut first = true
+  for c in repr {
+    if first && c == '-' {
+      first = false
+      continue
+    }
+    first = false
+    if !started && c == '0' {
+      continue
+    }
+    started = true
+    buf.write_char(c)
+  }
+  let digits = buf.to_string()
+  if digits.length() > 16 {
+    return true
+  }
+  if digits.length() == 16 && digits > "9007199254740991" {
+    return true
+  }
+  false
+}
+
+///|
+fn has_nonzero_mantissa(repr : String) -> Bool {
+  for c in repr {
+    if c == 'e' || c == 'E' {
+      return false
+    }
+    if c >= '1' && c <= '9' {
+      return true
+    }
+  }
+  false
+}
+
+///|
+/// Validates that a JSON number is finite and lossless within IEEE-754 double
+/// precision (rejecting overflow to infinity, underflow to zero, and integer
+/// literals whose magnitude exceeds `2^53 - 1 = 9007199254740991`).
+pub fn validate_lossless_number(
+  value : Double,
+  repr? : String,
+) -> Unit raise ModelError {
+  if value.is_nan() || value.is_inf() {
+    let raw = match repr {
+      Some(r) => r
+      None => "non_finite"
+    }
+    raise LossyNumber(raw~)
+  }
+  match repr {
+    None => ()
+    Some(r) => {
+      if value == 0.0 && has_nonzero_mantissa(r) {
+        raise LossyNumber(raw=r)
+      }
+      if exceeds_safe_double_int(r) {
+        raise LossyNumber(raw=r)
+      }
+    }
+  }
+}
+
+///|
+/// Returns a JSON number value, optionally preserving its source representation
+/// and rejecting lossy numeric conversions.
+pub fn JsonValue::number(
+  value : Double,
+  repr? : String,
+) -> JsonValue raise ModelError {
+  validate_lossless_number(value, repr?)
   Number(value, repr~)
 }
 
@@ -74,19 +169,27 @@ pub fn JsonValue::object(
 }
 
 ///|
-/// Converts a standard `@json.Json` tree into an immutable `JsonValue`.
-pub fn JsonValue::from_json(json : Json) -> JsonValue {
+/// Converts a standard `@json.Json` tree into an immutable `JsonValue`,
+/// rejecting lossy numeric conversions.
+pub fn JsonValue::from_json(json : Json) -> JsonValue raise ModelError {
   match json {
     Null => Null
     True => Bool(true)
     False => Bool(false)
-    Number(n, repr~) => Number(n, repr~)
+    Number(n, repr~) => JsonValue::number(n, repr?)
     String(s) => String(s)
-    Array(items) =>
-      Array(ReadOnlyArray::from_iter(items.iter().map(JsonValue::from_json)))
+    Array(items) => {
+      let out : Array[JsonValue] = []
+      for item in items {
+        out.push(JsonValue::from_json(item))
+      }
+      Array(ReadOnlyArray::from_array(out))
+    }
     Object(entries) => {
       let mut map = @sorted_map.SortedMap::empty()
-      entries.each(fn(k, v) { map = map.insert(k, JsonValue::from_json(v)) })
+      for k, v in entries {
+        map = map.insert(k, JsonValue::from_json(v))
+      }
       Object(map)
     }
   }
@@ -197,8 +300,13 @@ pub fn TypedLiteral::int(value : Int64) -> TypedLiteral {
 }
 
 ///|
-/// Returns a typed floating-point literal, optionally preserving source text.
-pub fn TypedLiteral::number(value : Double, repr? : String) -> TypedLiteral {
+/// Returns a typed floating-point literal, optionally preserving source text
+/// and rejecting lossy numeric conversions.
+pub fn TypedLiteral::number(
+  value : Double,
+  repr? : String,
+) -> TypedLiteral raise ModelError {
+  validate_lossless_number(value, repr?)
   Number(value, repr~)
 }
 

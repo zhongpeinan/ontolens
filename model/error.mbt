@@ -11,6 +11,7 @@ pub(all) suberror ModelError {
   EmptyGuardInputs(op~ : String)
   EmptyToken(kind~ : String)
   DuplicateKey(key~ : String)
+  LossyNumber(raw~ : String)
 }
 
 ///|

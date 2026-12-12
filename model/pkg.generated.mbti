@@ -12,6 +12,8 @@ pub fn compare_utf8(String, String) -> Int32
 
 pub let snapshot_format : String
 
+pub fn validate_lossless_number(Double, repr? : String) -> Unit raise ModelError
+
 // Errors
 #derive(Eq, @debug.Debug)
 pub(all) suberror ModelError {
@@ -24,6 +26,7 @@ pub(all) suberror ModelError {
   EmptyGuardInputs(op~ : String)
   EmptyToken(kind~ : String)
   DuplicateKey(key~ : String)
+  LossyNumber(raw~ : String)
 }
 
 // Types and methods
@@ -51,7 +54,7 @@ pub struct Dataset {
   symbol : Fact[String]
   kind : Fact[String]
   source : Fact[String?]
-  subjects : Fact[TokenSet]
+  subjects : Fact[ReadOnlyArray[SubjectBinding]]
   grain : Fact[ReadOnlyArray[FieldRef]]
   scope : Fact[ProfilePayload?]
   parent : Fact[DatasetRef?]
@@ -60,7 +63,7 @@ pub struct Dataset {
   dimensions : Listing[Dimension]
   measures : Listing[Measure]
 }
-pub fn Dataset::new(id~ : DatasetRef, persistent_id~ : Fact[PersistentId?], at~ : EvidencePaths, symbol~ : Fact[String], kind~ : Fact[String], source~ : Fact[String?], subjects~ : Fact[TokenSet], grain~ : Fact[ReadOnlyArray[FieldRef]], scope~ : Fact[ProfilePayload?], parent~ : Fact[DatasetRef?], clock~ : Fact[ProfilePayload?], fields~ : Listing[Field], dimensions~ : Listing[Dimension], measures~ : Listing[Measure]) -> Self
+pub fn Dataset::new(id~ : DatasetRef, persistent_id~ : Fact[PersistentId?], at~ : EvidencePaths, symbol~ : Fact[String], kind~ : Fact[String], source~ : Fact[String?], subjects~ : Fact[ReadOnlyArray[SubjectBinding]], grain~ : Fact[ReadOnlyArray[FieldRef]], scope~ : Fact[ProfilePayload?], parent~ : Fact[DatasetRef?], clock~ : Fact[ProfilePayload?], fields~ : Listing[Field], dimensions~ : Listing[Dimension], measures~ : Listing[Measure]) -> Self
 pub fn Dataset::same_identity(Self, Self) -> Bool
 pub fn Dataset::same_observation(Self, Self) -> Bool
 pub fn Dataset::scoped_ref(Self) -> ScopedRef
@@ -120,6 +123,7 @@ pub fn[T] Fact::is_known(Self[T]) -> Bool
 pub fn[T] Fact::is_unavailable(Self[T]) -> Bool
 pub fn[T] Fact::known(T, at~ : EvidencePaths, origins? : @sorted_map.SortedMap[JsonPointer, EvidencePaths]) -> Self[T]
 pub fn[T, U] Fact::map(Self[T], (T) -> U) -> Self[U]
+pub fn[T, U] Fact::map_with_origins(Self[T], (T) -> U, (@sorted_map.SortedMap[JsonPointer, EvidencePaths]) -> @sorted_map.SortedMap[JsonPointer, EvidencePaths]) -> Self[U]
 pub fn[T] Fact::origins(Self[T]) -> @sorted_map.SortedMap[JsonPointer, EvidencePaths]
 pub fn[T] Fact::reason(Self[T]) -> UnavailableReason?
 pub fn[T : Eq] Fact::same_observation(Self[T], Self[T]) -> Bool
@@ -185,9 +189,9 @@ pub enum JsonValue {
 }
 pub fn JsonValue::array(ArrayView[Self]) -> Self
 pub fn JsonValue::boolean(Bool) -> Self
-pub fn JsonValue::from_json(@json.Json) -> Self
+pub fn JsonValue::from_json(@json.Json) -> Self raise ModelError
 pub fn JsonValue::null() -> Self
-pub fn JsonValue::number(Double, repr? : String) -> Self
+pub fn JsonValue::number(Double, repr? : String) -> Self raise ModelError
 pub fn JsonValue::object(ArrayView[(String, Self)]) -> Self raise ModelError
 pub fn JsonValue::string(String) -> Self
 pub fn JsonValue::to_json(Self) -> @json.Json
@@ -350,6 +354,7 @@ pub struct Snapshot {
   links : Listing[Link]
 }
 pub fn Snapshot::new(format? : String, version? : Version, requires? : TokenSet, source~ : Source, datasets~ : Listing[Dataset], relations~ : Listing[Relation], links~ : Listing[Link]) -> Self raise ModelError
+pub fn Snapshot::same_artifact(Self, Self) -> Bool
 pub fn Snapshot::same_observation(Self, Self) -> Bool
 
 #derive(Eq, Hash, @debug.Debug)
@@ -360,6 +365,15 @@ pub struct Source {
   adapter : String
 }
 pub fn Source::new(sha256~ : String, profile~ : String, revision? : String, adapter~ : String) -> Self raise ModelError
+pub fn Source::same_artifact(Self, Self) -> Bool
+
+#derive(Eq, Hash, @debug.Debug)
+pub struct SubjectBinding {
+  entity : String
+  field : FieldRef?
+}
+pub fn SubjectBinding::new(entity~ : String, field? : FieldRef) -> Self raise ModelError
+pub impl Compare for SubjectBinding
 
 #derive(Eq, Hash, @debug.Debug)
 pub struct TokenSet {
@@ -394,7 +408,7 @@ pub fn TypedLiteral::array(ArrayView[Self]) -> Self
 pub fn TypedLiteral::boolean(Bool) -> Self
 pub fn TypedLiteral::int(Int64) -> Self
 pub fn TypedLiteral::null() -> Self
-pub fn TypedLiteral::number(Double, repr? : String) -> Self
+pub fn TypedLiteral::number(Double, repr? : String) -> Self raise ModelError
 pub fn TypedLiteral::profile(ProfilePayload) -> Self
 pub fn TypedLiteral::string(String) -> Self
 pub impl Eq for TypedLiteral

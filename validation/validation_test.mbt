@@ -35,6 +35,7 @@ fn make_field(
 fn make_dataset(
   id : String,
   fields : @model.Listing[@model.Field],
+  subjects~ : ReadOnlyArray[@model.SubjectBinding] = ReadOnlyArray::from_array([]),
   grain~ : ReadOnlyArray[@model.FieldRef] = ReadOnlyArray::from_array([]),
   parent~ : @model.DatasetRef? = None,
 ) -> @model.Dataset raise @model.ModelError {
@@ -49,7 +50,7 @@ fn make_dataset(
     symbol=@model.Fact::known(id, at~),
     kind=@model.Fact::known("entity", at~),
     source=@model.Fact::known(None, at~),
-    subjects=@model.Fact::known(@model.TokenSet::empty(), at~),
+    subjects=@model.Fact::known(subjects, at~),
     grain=@model.Fact::known(grain, at~),
     scope=@model.Fact::known(None, at~),
     parent=@model.Fact::known(parent, at~),
@@ -75,6 +76,9 @@ test "valid complete snapshot with compound guard referencing both endpoints" {
   let ds_a = make_dataset(
     "a",
     @model.Listing::complete([f_a, f_a_kind], at~),
+    subjects=ReadOnlyArray::from_array([
+      @model.SubjectBinding::new(entity="A", field=f_a.id),
+    ]),
     grain=ReadOnlyArray::from_array([f_a.id]),
   )
   let ds_b = make_dataset(
@@ -234,10 +238,17 @@ test "validation rejects duplicate IDs, wrong owners, and dangling refs into com
   let at = ev("/")
   let f_a = make_field("a", "id")
   let f_b_wrong = make_field("b", "id")
-  // Dataset a has wrong-owner field f_b_wrong, duplicate field f_a, and wrong-owner grain.
+  // Dataset a has wrong-owner field f_b_wrong, duplicate field f_a, wrong-owner grain, and wrong/dangling subject fields.
   let ds_a1 = make_dataset(
     "a",
     @model.Listing::complete([f_a, f_a, f_b_wrong], at~),
+    subjects=ReadOnlyArray::from_array([
+      @model.SubjectBinding::new(entity="Wrong", field=f_b_wrong.id),
+      @model.SubjectBinding::new(
+        entity="Dangling",
+        field=@model.FieldRef::new(dataset_id="a", local_id="missing_subj"),
+      ),
+    ]),
     grain=ReadOnlyArray::from_array([f_b_wrong.id]),
   )
   // Duplicate dataset "a"
@@ -316,6 +327,10 @@ test "validation rejects duplicate IDs, wrong owners, and dangling refs into com
   assert_true(has("duplicate_id", "/datasets/items/0/fields/items/1/id"))
   assert_true(has("invalid_owner", "/datasets/items/0/fields/items/2/id"))
   assert_true(has("invalid_owner", "/datasets/items/0/grain/value/0"))
+  assert_true(has("invalid_owner", "/datasets/items/0/subjects/value/0/field"))
+  assert_true(
+    has("dangling_reference", "/datasets/items/0/subjects/value/1/field"),
+  )
   assert_true(has("duplicate_id", "/datasets/items/1/id"))
   assert_true(has("dangling_reference", "/relations/items/0/to/value"))
   assert_true(

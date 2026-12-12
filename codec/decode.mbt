@@ -71,6 +71,7 @@ fn[T] lift_model(
         EmptyGuardInputs(..) => "invalid_arity"
         EmptyIdentifier(..) | EmptyToken(..) => "empty_value"
         DuplicateKey(..) => "duplicate_json_key"
+        LossyNumber(..) => "lossy_number"
       }
       let final_code = if code == "invalid_value" { actual_code } else { code }
       raise fail_decode(code=final_code, path~, message=repr(err))
@@ -177,91 +178,13 @@ fn is_pure_integer_repr(repr : String) -> Bool {
 }
 
 ///|
-fn exceeds_safe_double_int(repr : String) -> Bool {
-  if !is_pure_integer_repr(repr) {
-    return false
-  }
-  let buf = StringBuilder()
-  let mut started = false
-  let mut first = true
-  for c in repr {
-    if first && c == '-' {
-      first = false
-      continue
-    }
-    first = false
-    if !started && c == '0' {
-      continue
-    }
-    started = true
-    buf.write_char(c)
-  }
-  let digits = buf.to_string()
-  if digits.length() > 16 {
-    return true
-  }
-  if digits.length() == 16 && digits > "9007199254740991" {
-    return true
-  }
-  false
-}
-
-///|
-fn has_nonzero_mantissa(repr : String) -> Bool {
-  for c in repr {
-    if c == 'e' || c == 'E' {
-      return false
-    }
-    if c >= '1' && c <= '9' {
-      return true
-    }
-  }
-  false
-}
-
-///|
-fn check_lossy_number(
-  value : Double,
-  repr : String?,
-  path : @model.JsonPointer,
-) -> Unit raise DecodeFail {
-  if value.is_nan() || value.is_inf() {
-    raise fail_decode(
-      code="lossy_number",
-      path~,
-      message="number overflows IEEE-754 double range",
-    )
-  }
-  match repr {
-    None => ()
-    Some(r) => {
-      if value == 0.0 && has_nonzero_mantissa(r) {
-        raise fail_decode(
-          code="lossy_number",
-          path~,
-          message="numeric literal underflows to zero: " + r,
-        )
-      }
-      if exceeds_safe_double_int(r) {
-        raise fail_decode(
-          code="lossy_number",
-          path~,
-          message="integer literal exceeds IEEE-754 safe integer precision: " +
-            r,
-        )
-      }
-    }
-  }
-}
-
-///|
 fn decode_version_component(
   json : Json,
   path : @model.JsonPointer,
 ) -> Int32 raise DecodeFail {
   match json {
     Number(n, repr~) => {
-      check_lossy_number(n, repr, path)
+      lift_model(() => @model.validate_lossless_number(n, repr?), path~)
       if n != n.floor() {
         raise fail_decode(
           code="lossy_number",
@@ -306,10 +229,8 @@ fn decode_json_value(
     Null => @model.JsonValue::null()
     True => @model.JsonValue::boolean(true)
     False => @model.JsonValue::boolean(false)
-    Number(n, repr~) => {
-      check_lossy_number(n, repr, path)
-      @model.JsonValue::number(n, repr?)
-    }
+    Number(n, repr~) =>
+      lift_model(() => @model.JsonValue::number(n, repr?), path~)
     String(s) => @model.JsonValue::string(s)
     Array(items) => {
       let out : Array[@model.JsonValue] = []
@@ -700,10 +621,8 @@ fn decode_typed_literal(
     "number" => {
       let (v_json, v_path) = require_field(obj, "value", path)
       match v_json {
-        Number(n, repr~) => {
-          check_lossy_number(n, repr, v_path)
-          @model.TypedLiteral::number(n, repr?)
-        }
+        Number(n, repr~) =>
+          lift_model(() => @model.TypedLiteral::number(n, repr?), path=v_path)
         _ =>
           raise fail_decode(
             code="invalid_type",
@@ -1064,6 +983,27 @@ fn decode_measure(
 }
 
 ///|
+fn decode_subject_binding(
+  json : Json,
+  path : @model.JsonPointer,
+) -> @model.SubjectBinding raise DecodeFail {
+  let obj = expect_object(json, path)
+  let (ent_j, ent_p) = require_field(obj, "entity", path)
+  let entity = expect_string(ent_j, ent_p)
+  let (fld_j, fld_p) = require_field(obj, "field", path)
+  let field = decode_nullable(fld_j, fld_p, decode_field_ref)
+  lift_model(
+    () => {
+      match field {
+        Some(f) => @model.SubjectBinding::new(entity~, field=f)
+        None => @model.SubjectBinding::new(entity~)
+      }
+    },
+    path=ent_p,
+  )
+}
+
+///|
 fn decode_dataset(
   json : Json,
   path : @model.JsonPointer,
@@ -1086,7 +1026,14 @@ fn decode_dataset(
     decode_nullable(j, p, expect_string)
   })
   let (subj_j, subj_p) = require_field(obj, "subjects", path)
-  let subjects = decode_fact(subj_j, subj_p, decode_token_set)
+  let subjects = decode_fact(subj_j, subj_p, (j, p) => {
+    let items = expect_array(j, p)
+    let out : Array[@model.SubjectBinding] = []
+    for i, item in items {
+      out.push(decode_subject_binding(item, @diagnostic.pointer_index(p, i)))
+    }
+    ReadOnlyArray::from_array(out)
+  })
   let (grain_j, grain_p) = require_field(obj, "grain", path)
   let grain = decode_fact(grain_j, grain_p, (j, p) => {
     let items = expect_array(j, p)

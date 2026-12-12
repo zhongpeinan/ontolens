@@ -155,8 +155,9 @@ test "known null vs omitted vs redacted vs unsupported facts remain distinct" {
     Some(@model.UnavailableReason::Omitted),
   )
 
-  // Origins map preservation on Known
+  // Origins map preservation on Known, cleared by Fact::map, remapped by Fact::map_with_origins
   let origin_root = @model.JsonPointer::parse("/inputs/0")
+  let origin_remapped = @model.JsonPointer::parse("/inputs/1")
   let origin_targets = @model.EvidencePaths::parse([
     "/entries/a/0/key", "/entries/b/1/key",
   ])
@@ -164,6 +165,22 @@ test "known null vs omitted vs redacted vs unsupported facts remain distinct" {
   let with_origins = @model.Fact::known("val", at~, origins~)
   assert_eq(with_origins.origins().get(origin_root), Some(origin_targets))
   assert_true(cap_omitted.origins().is_empty())
+
+  let mapped = with_origins.map(s => s + "_transformed")
+  assert_eq(mapped.value(), Some("val_transformed"))
+  assert_eq(mapped.at(), at)
+  assert_true(mapped.origins().is_empty())
+
+  let remapped = with_origins.map_with_origins(s => s + "_swapped", old => {
+    let mut next = @sorted_map.SortedMap::empty()
+    match old.get(origin_root) {
+      Some(ev) => next = next.insert(origin_remapped, ev)
+      None => ()
+    }
+    next
+  })
+  assert_eq(remapped.origins().get(origin_root), None)
+  assert_eq(remapped.origins().get(origin_remapped), Some(origin_targets))
 }
 
 ///|
@@ -367,7 +384,7 @@ test "dataset grain preserves order and empty scope does not imply parent" {
       symbol=@model.Fact::known("events", at~),
       kind=@model.Fact::known("fact", at~),
       source=@model.Fact::known(None, at~),
-      subjects=@model.Fact::known(@model.TokenSet::empty(), at~),
+      subjects=@model.Fact::known(ReadOnlyArray::from_array([]), at~),
       grain=@model.Fact::known(grain, at~),
       scope=@model.Fact::known(None, at~),
       parent=@model.Fact::unavailable(@model.UnavailableReason::Omitted, at~),
@@ -617,11 +634,21 @@ test "same_identity and same_observation separate provenance from structural equ
   assert_false(rel_1.same_identity(rel_2))
   assert_false(rel_1.same_observation(rel_2))
 
-  // Snapshot::same_observation ignores listing order and provenance paths
-  let sha = "0000000000000000000000000000000000000000000000000000000000000000"
-  let source = @model.Source::new(sha256=sha, profile="test/v1", adapter="t/1")
+  // Snapshot::same_observation ignores artifact digest, listing order, and provenance paths
+  let sha_1 = "0000000000000000000000000000000000000000000000000000000000000000"
+  let sha_2 = "2222222222222222222222222222222222222222222222222222222222222222"
+  let source_1 = @model.Source::new(
+    sha256=sha_1,
+    profile="test/v1",
+    adapter="t/1",
+  )
+  let source_2 = @model.Source::new(
+    sha256=sha_2,
+    profile="test/v2",
+    adapter="t/2",
+  )
   let snap_1 = @model.Snapshot::new(
-    source~,
+    source=source_1,
     datasets=@model.Listing::complete([], at=at_1),
     relations=@model.Listing::complete([rel_1, rel_2], at=at_1),
     links=@model.Listing::unavailable(
@@ -630,7 +657,7 @@ test "same_identity and same_observation separate provenance from structural equ
     ),
   )
   let snap_2 = @model.Snapshot::new(
-    source~,
+    source=source_2,
     datasets=@model.Listing::complete([], at=at_2),
     relations=@model.Listing::complete([rel_2, rel_1_moved], at=at_2),
     links=@model.Listing::unavailable(
@@ -639,11 +666,13 @@ test "same_identity and same_observation separate provenance from structural equ
     ),
   )
   assert_not_eq(snap_1, snap_2)
+  assert_false(snap_1.same_artifact(snap_2))
+  assert_true(snap_1.same_artifact(snap_1))
   assert_true(snap_1.same_observation(snap_2))
 
-  // Coverage difference breaks observation equality
+  // Coverage difference breaks observation equality even for same artifact
   let snap_partial = @model.Snapshot::new(
-    source~,
+    source=source_1,
     datasets=@model.Listing::complete([], at=at_1),
     relations=@model.Listing::partial(
       [rel_1, rel_2],
@@ -655,5 +684,50 @@ test "same_identity and same_observation separate provenance from structural equ
       at=at_1,
     ),
   )
+  assert_true(snap_1.same_artifact(snap_partial))
   assert_false(snap_1.same_observation(snap_partial))
+}
+
+///|
+test "subject bindings distinguish field anchors and numeric constructors reject lossy numbers" {
+  let sb_id = @model.SubjectBinding::new(
+    entity="Device",
+    field=@model.FieldRef::new(dataset_id="device", local_id="id"),
+  )
+  let sb_alias = @model.SubjectBinding::new(
+    entity="Device",
+    field=@model.FieldRef::new(dataset_id="device", local_id="alias"),
+  )
+  let sb_none = @model.SubjectBinding::new(entity="Device")
+  assert_not_eq(sb_id, sb_alias)
+  assert_not_eq(sb_id, sb_none)
+
+  expect_model_error(
+    () => ignore(@model.SubjectBinding::new(entity="")),
+    @model.EmptyIdentifier(kind="subject_entity"),
+  )
+  expect_model_error(
+    () => {
+      ignore(
+        @model.JsonValue::number(9007199254740992.0, repr="9007199254740992"),
+      )
+    },
+    @model.LossyNumber(raw="9007199254740992"),
+  )
+  expect_model_error(
+    () => {
+      ignore(
+        @model.TypedLiteral::number(9007199254740992.0, repr="9007199254740993"),
+      )
+    },
+    @model.LossyNumber(raw="9007199254740993"),
+  )
+  expect_model_error(
+    () => ignore(@model.TypedLiteral::number(0.0, repr="1e-400")),
+    @model.LossyNumber(raw="1e-400"),
+  )
+  expect_model_error(
+    () => ignore(@model.JsonValue::number(1.0 / 0.0, repr="1e400")),
+    @model.LossyNumber(raw="1e400"),
+  )
 }

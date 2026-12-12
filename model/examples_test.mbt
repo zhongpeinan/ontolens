@@ -173,7 +173,12 @@ test "example: complete six-family snapshot with hub-participant link" {
     symbol=@model.Fact::known("Node", at=ds_at),
     kind=@model.Fact::known("entity", at=ds_at),
     source=@model.Fact::known(Some("inventory.nodes"), at=ds_at),
-    subjects=@model.Fact::known(@model.TokenSet::new(["topology"]), at=ds_at),
+    subjects=@model.Fact::known(
+      ReadOnlyArray::from_array([
+        @model.SubjectBinding::new(entity="topology", field=node_pk),
+      ]),
+      at=ds_at,
+    ),
     grain=@model.Fact::known(ReadOnlyArray::from_array([node_pk]), at=ds_at),
     scope=@model.Fact::known(None, at=ds_at),
     parent=@model.Fact::known(None, at=ds_at),
@@ -194,7 +199,12 @@ test "example: complete six-family snapshot with hub-participant link" {
     symbol=@model.Fact::known("Edge", at=edge_at),
     kind=@model.Fact::known("link_hub", at=edge_at),
     source=@model.Fact::known(Some("inventory.edges"), at=edge_at),
-    subjects=@model.Fact::known(@model.TokenSet::new(["topology"]), at=edge_at),
+    subjects=@model.Fact::known(
+      ReadOnlyArray::from_array([
+        @model.SubjectBinding::new(entity="topology", field=edge_pk),
+      ]),
+      at=edge_at,
+    ),
     grain=@model.Fact::known(ReadOnlyArray::from_array([edge_pk]), at=edge_at),
     scope=@model.Fact::known(None, at=edge_at),
     parent=@model.Fact::known(None, at=edge_at),

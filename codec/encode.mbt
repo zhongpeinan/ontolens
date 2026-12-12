@@ -520,6 +520,19 @@ fn write_measure(buf : StringBuilder, meas : @model.Measure) -> Unit {
 }
 
 ///|
+fn write_subject_binding(
+  buf : StringBuilder,
+  binding : @model.SubjectBinding,
+) -> Unit {
+  buf.write_char('{')
+  write_key(buf, "entity", true)
+  write_str(buf, binding.entity)
+  write_key(buf, "field", false)
+  write_nullable(buf, binding.field, write_field_ref)
+  buf.write_char('}')
+}
+
+///|
 fn write_dataset(buf : StringBuilder, ds : @model.Dataset) -> Unit {
   buf.write_char('{')
   write_key(buf, "id", true)
@@ -537,7 +550,9 @@ fn write_dataset(buf : StringBuilder, ds : @model.Dataset) -> Unit {
   write_key(buf, "source", false)
   write_fact(buf, ds.source, (b, v) => write_nullable(b, v, write_str))
   write_key(buf, "subjects", false)
-  write_fact(buf, ds.subjects, write_token_set)
+  write_fact(buf, ds.subjects, (b, bindings) => {
+    write_readonly_array(b, bindings, write_subject_binding)
+  })
   write_key(buf, "grain", false)
   write_fact(buf, ds.grain, (b, refs) => {
     write_readonly_array(b, refs, write_field_ref)

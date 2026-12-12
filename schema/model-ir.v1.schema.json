@@ -168,6 +168,20 @@
         { "$ref": "#/$defs/NonEmptyString" }
       ]
     },
+    "SubjectBinding": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["entity", "field"],
+      "properties": {
+        "entity": { "$ref": "#/$defs/NonEmptyString" },
+        "field": {
+          "oneOf": [
+            { "$ref": "#/$defs/FieldRef" },
+            { "type": "null" }
+          ]
+        }
+      }
+    },
     "PersistentId": {
       "type": "object",
       "additionalProperties": true,
