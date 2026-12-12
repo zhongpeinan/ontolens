@@ -1,0 +1,419 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhongpeinan/ontolens/model"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/immut/sorted_map",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn compare_utf8(String, String) -> Int32
+
+pub let snapshot_format : String
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror ModelError {
+  EmptyIdentifier(kind~ : String)
+  InvalidJsonPointer(raw~ : String)
+  EmptyEvidencePaths
+  InvalidVersion(major~ : Int32, minor~ : Int32)
+  InvalidSha256(raw~ : String)
+  EmptyMatchInputs(op~ : String)
+  EmptyGuardInputs(op~ : String)
+  EmptyToken(kind~ : String)
+  DuplicateKey(key~ : String)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum Cardinality {
+  ZeroOrOne
+  One
+  ZeroOrMore
+  OneOrMore
+  Opaque(ProfilePayload)
+}
+
+#derive(Compare, Eq, Hash, @debug.Debug)
+pub(all) enum Coverage {
+  Complete
+  Partial
+  Unavailable
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Dataset {
+  id : DatasetRef
+  persistent_id : Fact[PersistentId?]
+  at : EvidencePaths
+  symbol : Fact[String]
+  kind : Fact[String]
+  source : Fact[String?]
+  subjects : Fact[TokenSet]
+  grain : Fact[ReadOnlyArray[FieldRef]]
+  scope : Fact[ProfilePayload?]
+  parent : Fact[DatasetRef?]
+  clock : Fact[ProfilePayload?]
+  fields : Listing[Field]
+  dimensions : Listing[Dimension]
+  measures : Listing[Measure]
+}
+pub fn Dataset::new(id~ : DatasetRef, persistent_id~ : Fact[PersistentId?], at~ : EvidencePaths, symbol~ : Fact[String], kind~ : Fact[String], source~ : Fact[String?], subjects~ : Fact[TokenSet], grain~ : Fact[ReadOnlyArray[FieldRef]], scope~ : Fact[ProfilePayload?], parent~ : Fact[DatasetRef?], clock~ : Fact[ProfilePayload?], fields~ : Listing[Field], dimensions~ : Listing[Dimension], measures~ : Listing[Measure]) -> Self
+pub fn Dataset::same_identity(Self, Self) -> Bool
+pub fn Dataset::same_observation(Self, Self) -> Bool
+pub fn Dataset::scoped_ref(Self) -> ScopedRef
+
+#derive(Eq, Hash, @debug.Debug)
+pub struct DatasetRef {
+  dataset_id : String
+}
+pub fn DatasetRef::new(String) -> Self raise ModelError
+pub impl Compare for DatasetRef
+
+#derive(Eq, @debug.Debug)
+pub struct Dimension {
+  id : DimensionRef
+  persistent_id : Fact[PersistentId?]
+  at : EvidencePaths
+  symbol : Fact[String]
+  source_field : Fact[FieldRef?]
+  output_type : Fact[TypeDescriptor]
+  groupable : Fact[Bool]
+  filterable : Fact[Bool]
+  projectable : Fact[Bool]
+  operators : Fact[TokenSet]
+  utc_bucket : Fact[String?]
+}
+pub fn Dimension::new(id~ : DimensionRef, persistent_id~ : Fact[PersistentId?], at~ : EvidencePaths, symbol~ : Fact[String], source_field~ : Fact[FieldRef?], output_type~ : Fact[TypeDescriptor], groupable~ : Fact[Bool], filterable~ : Fact[Bool], projectable~ : Fact[Bool], operators~ : Fact[TokenSet], utc_bucket~ : Fact[String?]) -> Self
+pub fn Dimension::same_identity(Self, Self) -> Bool
+pub fn Dimension::same_observation(Self, Self) -> Bool
+pub fn Dimension::scoped_ref(Self) -> ScopedRef
+
+#derive(Eq, Hash, @debug.Debug)
+pub struct DimensionRef {
+  dataset_id : String
+  local_id : String
+}
+pub fn DimensionRef::new(dataset_id~ : String, local_id~ : String) -> Self raise ModelError
+pub fn DimensionRef::owner(Self) -> DatasetRef
+pub impl Compare for DimensionRef
+
+#derive(Eq, Hash, @debug.Debug)
+pub struct EvidencePaths {
+  paths : ReadOnlyArray[JsonPointer]
+}
+pub fn EvidencePaths::length(Self) -> Int32
+pub fn EvidencePaths::new(ArrayView[JsonPointer]) -> Self raise ModelError
+pub fn EvidencePaths::parse(ArrayView[String]) -> Self raise ModelError
+pub fn EvidencePaths::single(JsonPointer) -> Self
+pub impl Compare for EvidencePaths
+
+#derive(Eq, @debug.Debug)
+pub enum Fact[T] {
+  Known(value~ : T, at~ : EvidencePaths, origins~ : @sorted_map.SortedMap[JsonPointer, EvidencePaths])
+  Unavailable(reason~ : UnavailableReason, at~ : EvidencePaths)
+}
+pub fn[T] Fact::at(Self[T]) -> EvidencePaths
+pub fn[T] Fact::is_known(Self[T]) -> Bool
+pub fn[T] Fact::is_unavailable(Self[T]) -> Bool
+pub fn[T] Fact::known(T, at~ : EvidencePaths, origins? : @sorted_map.SortedMap[JsonPointer, EvidencePaths]) -> Self[T]
+pub fn[T, U] Fact::map(Self[T], (T) -> U) -> Self[U]
+pub fn[T] Fact::origins(Self[T]) -> @sorted_map.SortedMap[JsonPointer, EvidencePaths]
+pub fn[T] Fact::reason(Self[T]) -> UnavailableReason?
+pub fn[T : Eq] Fact::same_observation(Self[T], Self[T]) -> Bool
+pub fn[T] Fact::same_observation_by(Self[T], Self[T], (T, T) -> Bool) -> Bool
+pub fn[T] Fact::unavailable(UnavailableReason, at~ : EvidencePaths) -> Self[T]
+pub fn[T] Fact::value(Self[T]) -> T?
+
+#derive(Eq, @debug.Debug)
+pub struct Field {
+  id : FieldRef
+  persistent_id : Fact[PersistentId?]
+  at : EvidencePaths
+  physical_column : Fact[String?]
+  logical_type : Fact[TypeDescriptor]
+  storage_type : Fact[TypeDescriptor?]
+  nullable : Fact[Bool]
+  unit : Fact[String?]
+  declared_roles : Fact[TokenSet]
+}
+pub fn Field::new(id~ : FieldRef, persistent_id~ : Fact[PersistentId?], at~ : EvidencePaths, physical_column~ : Fact[String?], logical_type~ : Fact[TypeDescriptor], storage_type~ : Fact[TypeDescriptor?], nullable~ : Fact[Bool], unit~ : Fact[String?], declared_roles~ : Fact[TokenSet]) -> Self
+pub fn Field::same_identity(Self, Self) -> Bool
+pub fn Field::same_observation(Self, Self) -> Bool
+pub fn Field::scoped_ref(Self) -> ScopedRef
+
+#derive(Eq, Hash, @debug.Debug)
+pub struct FieldRef {
+  dataset_id : String
+  local_id : String
+}
+pub fn FieldRef::new(dataset_id~ : String, local_id~ : String) -> Self raise ModelError
+pub fn FieldRef::owner(Self) -> DatasetRef
+pub impl Compare for FieldRef
+
+#derive(Eq, @debug.Debug)
+pub enum Guard {
+  Comparison(operand~ : FieldRef, operator~ : String, input~ : TypedLiteral)
+  All(ReadOnlyArray[Guard])
+  Any(ReadOnlyArray[Guard])
+  Opaque(ProfilePayload)
+}
+pub fn Guard::all(ArrayView[Self]) -> Self raise ModelError
+pub fn Guard::any(ArrayView[Self]) -> Self raise ModelError
+pub fn Guard::comparison(operand~ : FieldRef, operator~ : String, input~ : TypedLiteral) -> Self raise ModelError
+pub fn Guard::contains_opaque(Self) -> Bool
+pub fn Guard::opaque_(ProfilePayload) -> Self
+
+#derive(Eq, Hash, @debug.Debug)
+pub struct JsonPointer {
+  raw : String
+}
+pub fn JsonPointer::parse(String) -> Self raise ModelError
+pub fn JsonPointer::root() -> Self
+pub impl Compare for JsonPointer
+
+#derive(@debug.Debug)
+pub enum JsonValue {
+  Null
+  Bool(Bool)
+  Number(Double, repr~ : String?)
+  String(String)
+  Array(ReadOnlyArray[JsonValue])
+  Object(@sorted_map.SortedMap[String, JsonValue])
+}
+pub fn JsonValue::array(ArrayView[Self]) -> Self
+pub fn JsonValue::boolean(Bool) -> Self
+pub fn JsonValue::from_json(@json.Json) -> Self
+pub fn JsonValue::null() -> Self
+pub fn JsonValue::number(Double, repr? : String) -> Self
+pub fn JsonValue::object(ArrayView[(String, Self)]) -> Self raise ModelError
+pub fn JsonValue::string(String) -> Self
+pub fn JsonValue::to_json(Self) -> @json.Json
+pub impl Eq for JsonValue
+
+#derive(Eq, @debug.Debug)
+pub struct Link {
+  id : LinkRef
+  persistent_id : Fact[PersistentId?]
+  at : EvidencePaths
+  hub : Fact[DatasetRef]
+  participant : Fact[DatasetRef]
+  a_relation : Fact[RelationRef?]
+  z_relation : Fact[RelationRef?]
+  direction : Fact[LinkDirection]
+  guard_ : Fact[Guard?]
+}
+pub fn Link::new(id~ : LinkRef, persistent_id~ : Fact[PersistentId?], at~ : EvidencePaths, hub~ : Fact[DatasetRef], participant~ : Fact[DatasetRef], a_relation~ : Fact[RelationRef?], z_relation~ : Fact[RelationRef?], direction~ : Fact[LinkDirection], guard_~ : Fact[Guard?]) -> Self
+pub fn Link::same_identity(Self, Self) -> Bool
+pub fn Link::same_observation(Self, Self) -> Bool
+pub fn Link::scoped_ref(Self) -> ScopedRef
+
+#derive(Eq, @debug.Debug)
+pub(all) enum LinkDirection {
+  Undirected
+  AToZ
+  ZToA
+  Bidirectional
+  Opaque(ProfilePayload)
+}
+
+#derive(Eq, Hash, @debug.Debug)
+pub struct LinkRef {
+  link_id : String
+}
+pub fn LinkRef::new(String) -> Self raise ModelError
+pub impl Compare for LinkRef
+
+#derive(Eq, @debug.Debug)
+pub enum Listing[T] {
+  Complete(items~ : ReadOnlyArray[T], at~ : EvidencePaths)
+  Partial(items~ : ReadOnlyArray[T], reason~ : UnavailableReason, at~ : EvidencePaths)
+  Unavailable(reason~ : UnavailableReason, at~ : EvidencePaths)
+}
+pub fn[T] Listing::at(Self[T]) -> EvidencePaths
+pub fn[T] Listing::complete(ArrayView[T], at~ : EvidencePaths) -> Self[T]
+pub fn[T] Listing::coverage(Self[T]) -> Coverage
+pub fn[T] Listing::is_complete(Self[T]) -> Bool
+pub fn[T] Listing::is_empty(Self[T]) -> Bool
+pub fn[T] Listing::items(Self[T]) -> ReadOnlyArray[T]
+pub fn[T] Listing::length(Self[T]) -> Int32
+pub fn[T] Listing::partial(ArrayView[T], reason~ : UnavailableReason, at~ : EvidencePaths) -> Self[T]
+pub fn[T] Listing::reason(Self[T]) -> UnavailableReason?
+pub fn[T : Eq] Listing::same_observation(Self[T], Self[T]) -> Bool
+pub fn[T] Listing::same_observation_by(Self[T], Self[T], (T, T) -> Bool) -> Bool
+pub fn[T] Listing::unavailable(reason~ : UnavailableReason, at~ : EvidencePaths) -> Self[T]
+
+#derive(Eq, @debug.Debug)
+pub enum MatchKey {
+  Eq(from~ : FieldRef, to~ : FieldRef)
+  And(ReadOnlyArray[MatchKey])
+  Or(ReadOnlyArray[MatchKey])
+  Prefer(primary~ : MatchKey, fallback~ : MatchKey)
+  Opaque(ProfilePayload)
+}
+pub fn MatchKey::and_(ArrayView[Self]) -> Self raise ModelError
+pub fn MatchKey::branch_count(Self) -> Int32
+pub fn MatchKey::contains_opaque(Self) -> Bool
+pub fn MatchKey::eq(from~ : FieldRef, to~ : FieldRef) -> Self
+pub fn MatchKey::opaque_(ProfilePayload) -> Self
+pub fn MatchKey::or_(ArrayView[Self]) -> Self raise ModelError
+pub fn MatchKey::prefer(primary~ : Self, fallback~ : Self) -> Self
+
+#derive(Eq, @debug.Debug)
+pub struct Measure {
+  id : MeasureRef
+  persistent_id : Fact[PersistentId?]
+  at : EvidencePaths
+  symbol : Fact[String]
+  anchor : Fact[FieldRef?]
+  aggregation : Fact[String]
+  sampling : Fact[ProfilePayload?]
+  statistics : Fact[ProfilePayload?]
+}
+pub fn Measure::new(id~ : MeasureRef, persistent_id~ : Fact[PersistentId?], at~ : EvidencePaths, symbol~ : Fact[String], anchor~ : Fact[FieldRef?], aggregation~ : Fact[String], sampling~ : Fact[ProfilePayload?], statistics~ : Fact[ProfilePayload?]) -> Self
+pub fn Measure::same_identity(Self, Self) -> Bool
+pub fn Measure::same_observation(Self, Self) -> Bool
+pub fn Measure::scoped_ref(Self) -> ScopedRef
+
+#derive(Eq, Hash, @debug.Debug)
+pub struct MeasureRef {
+  dataset_id : String
+  local_id : String
+}
+pub fn MeasureRef::new(dataset_id~ : String, local_id~ : String) -> Self raise ModelError
+pub fn MeasureRef::owner(Self) -> DatasetRef
+pub impl Compare for MeasureRef
+
+#derive(Eq, Hash, @debug.Debug)
+pub struct PersistentId {
+  namespace_ : String
+  token : String
+}
+pub fn PersistentId::new(namespace_~ : String, token~ : String) -> Self raise ModelError
+pub impl Compare for PersistentId
+
+#derive(Eq, @debug.Debug)
+pub struct ProfilePayload {
+  profile : String
+  raw : JsonValue
+}
+pub fn ProfilePayload::new(profile~ : String, raw~ : JsonValue) -> Self raise ModelError
+
+#derive(Eq, @debug.Debug)
+pub struct Relation {
+  id : RelationRef
+  persistent_id : Fact[PersistentId?]
+  at : EvidencePaths
+  from : Fact[DatasetRef]
+  to : Fact[DatasetRef]
+  from_cardinality : Fact[Cardinality]
+  to_cardinality : Fact[Cardinality]
+  key : Fact[MatchKey]
+  guard_ : Fact[Guard?]
+  from_role : Fact[String?]
+  to_role : Fact[String?]
+}
+pub fn Relation::new(id~ : RelationRef, persistent_id~ : Fact[PersistentId?], at~ : EvidencePaths, from~ : Fact[DatasetRef], to~ : Fact[DatasetRef], from_cardinality~ : Fact[Cardinality], to_cardinality~ : Fact[Cardinality], key~ : Fact[MatchKey], guard_~ : Fact[Guard?], from_role~ : Fact[String?], to_role~ : Fact[String?]) -> Self
+pub fn Relation::same_identity(Self, Self) -> Bool
+pub fn Relation::same_observation(Self, Self) -> Bool
+pub fn Relation::scoped_ref(Self) -> ScopedRef
+
+#derive(Eq, Hash, @debug.Debug)
+pub struct RelationRef {
+  relation_id : String
+}
+pub fn RelationRef::new(String) -> Self raise ModelError
+pub impl Compare for RelationRef
+
+#derive(Eq, Hash, @debug.Debug)
+pub(all) enum ScopedRef {
+  Dataset(DatasetRef)
+  Field(FieldRef)
+  Dimension(DimensionRef)
+  Measure(MeasureRef)
+  Relation(RelationRef)
+  Link(LinkRef)
+}
+pub fn ScopedRef::kind_tag(Self) -> String
+pub impl Compare for ScopedRef
+
+#derive(Eq, @debug.Debug)
+pub struct Snapshot {
+  format : String
+  version : Version
+  requires : TokenSet
+  source : Source
+  datasets : Listing[Dataset]
+  relations : Listing[Relation]
+  links : Listing[Link]
+}
+pub fn Snapshot::new(format? : String, version? : Version, requires? : TokenSet, source~ : Source, datasets~ : Listing[Dataset], relations~ : Listing[Relation], links~ : Listing[Link]) -> Self raise ModelError
+pub fn Snapshot::same_observation(Self, Self) -> Bool
+
+#derive(Eq, Hash, @debug.Debug)
+pub struct Source {
+  sha256 : String
+  profile : String
+  revision : String?
+  adapter : String
+}
+pub fn Source::new(sha256~ : String, profile~ : String, revision? : String, adapter~ : String) -> Self raise ModelError
+
+#derive(Eq, Hash, @debug.Debug)
+pub struct TokenSet {
+  items : ReadOnlyArray[String]
+}
+pub fn TokenSet::contains(Self, String) -> Bool
+pub fn TokenSet::empty() -> Self
+pub fn TokenSet::is_empty(Self) -> Bool
+pub fn TokenSet::length(Self) -> Int32
+pub fn TokenSet::new(ArrayView[String]) -> Self raise ModelError
+pub impl Compare for TokenSet
+
+#derive(Eq, @debug.Debug)
+pub enum TypeDescriptor {
+  Nominal(String)
+  Structured(ProfilePayload)
+}
+pub fn TypeDescriptor::nominal(String) -> Self raise ModelError
+pub fn TypeDescriptor::structured(ProfilePayload) -> Self
+
+#derive(@debug.Debug)
+pub enum TypedLiteral {
+  Null
+  Bool(Bool)
+  Int(Int64)
+  Number(Double, repr~ : String?)
+  String(String)
+  Array(ReadOnlyArray[TypedLiteral])
+  Profile(ProfilePayload)
+}
+pub fn TypedLiteral::array(ArrayView[Self]) -> Self
+pub fn TypedLiteral::boolean(Bool) -> Self
+pub fn TypedLiteral::int(Int64) -> Self
+pub fn TypedLiteral::null() -> Self
+pub fn TypedLiteral::number(Double, repr? : String) -> Self
+pub fn TypedLiteral::profile(ProfilePayload) -> Self
+pub fn TypedLiteral::string(String) -> Self
+pub impl Eq for TypedLiteral
+
+#derive(Compare, Eq, Hash, @debug.Debug)
+pub(all) enum UnavailableReason {
+  Omitted
+  Unsupported
+  Redacted
+}
+
+#derive(Compare, Eq, Hash, @debug.Debug)
+pub struct Version {
+  major : Int32
+  minor : Int32
+}
+pub fn Version::new(major~ : Int32, minor~ : Int32) -> Self raise ModelError
+pub fn Version::v1_0() -> Self
+
+// Type aliases
+
+// Traits

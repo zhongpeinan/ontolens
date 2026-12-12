@@ -1,0 +1,296 @@
+///|
+/// Published field record owned by a dataset.
+#derive(Eq, Debug)
+pub struct Field {
+  id : FieldRef
+  persistent_id : Fact[PersistentId?]
+  at : EvidencePaths
+  physical_column : Fact[String?]
+  logical_type : Fact[TypeDescriptor]
+  storage_type : Fact[TypeDescriptor?]
+  nullable : Fact[Bool]
+  unit : Fact[String?]
+  declared_roles : Fact[TokenSet]
+}
+
+///|
+/// Constructs an immutable `Field` record.
+pub fn Field::new(
+  id~ : FieldRef,
+  persistent_id~ : Fact[PersistentId?],
+  at~ : EvidencePaths,
+  physical_column~ : Fact[String?],
+  logical_type~ : Fact[TypeDescriptor],
+  storage_type~ : Fact[TypeDescriptor?],
+  nullable~ : Fact[Bool],
+  unit~ : Fact[String?],
+  declared_roles~ : Fact[TokenSet],
+) -> Field {
+  {
+    id,
+    persistent_id,
+    at,
+    physical_column,
+    logical_type,
+    storage_type,
+    nullable,
+    unit,
+    declared_roles,
+  }
+}
+
+///|
+/// Returns the unified `ScopedRef` for this field.
+pub fn Field::scoped_ref(self : Field) -> ScopedRef {
+  Field(self.id)
+}
+
+///|
+/// Published dimension record owned by a dataset.
+#derive(Eq, Debug)
+pub struct Dimension {
+  id : DimensionRef
+  persistent_id : Fact[PersistentId?]
+  at : EvidencePaths
+  symbol : Fact[String]
+  source_field : Fact[FieldRef?]
+  output_type : Fact[TypeDescriptor]
+  groupable : Fact[Bool]
+  filterable : Fact[Bool]
+  projectable : Fact[Bool]
+  operators : Fact[TokenSet]
+  utc_bucket : Fact[String?]
+}
+
+///|
+/// Constructs an immutable `Dimension` record.
+pub fn Dimension::new(
+  id~ : DimensionRef,
+  persistent_id~ : Fact[PersistentId?],
+  at~ : EvidencePaths,
+  symbol~ : Fact[String],
+  source_field~ : Fact[FieldRef?],
+  output_type~ : Fact[TypeDescriptor],
+  groupable~ : Fact[Bool],
+  filterable~ : Fact[Bool],
+  projectable~ : Fact[Bool],
+  operators~ : Fact[TokenSet],
+  utc_bucket~ : Fact[String?],
+) -> Dimension {
+  {
+    id,
+    persistent_id,
+    at,
+    symbol,
+    source_field,
+    output_type,
+    groupable,
+    filterable,
+    projectable,
+    operators,
+    utc_bucket,
+  }
+}
+
+///|
+/// Returns the unified `ScopedRef` for this dimension.
+pub fn Dimension::scoped_ref(self : Dimension) -> ScopedRef {
+  Dimension(self.id)
+}
+
+///|
+/// Published measure record owned by a dataset.
+#derive(Eq, Debug)
+pub struct Measure {
+  id : MeasureRef
+  persistent_id : Fact[PersistentId?]
+  at : EvidencePaths
+  symbol : Fact[String]
+  anchor : Fact[FieldRef?]
+  aggregation : Fact[String]
+  sampling : Fact[ProfilePayload?]
+  statistics : Fact[ProfilePayload?]
+}
+
+///|
+/// Constructs an immutable `Measure` record.
+pub fn Measure::new(
+  id~ : MeasureRef,
+  persistent_id~ : Fact[PersistentId?],
+  at~ : EvidencePaths,
+  symbol~ : Fact[String],
+  anchor~ : Fact[FieldRef?],
+  aggregation~ : Fact[String],
+  sampling~ : Fact[ProfilePayload?],
+  statistics~ : Fact[ProfilePayload?],
+) -> Measure {
+  { id, persistent_id, at, symbol, anchor, aggregation, sampling, statistics, }
+}
+
+///|
+/// Returns the unified `ScopedRef` for this measure.
+pub fn Measure::scoped_ref(self : Measure) -> ScopedRef {
+  Measure(self.id)
+}
+
+///|
+/// Published dataset record with ordered grain and child listings.
+#derive(Eq, Debug)
+pub struct Dataset {
+  id : DatasetRef
+  persistent_id : Fact[PersistentId?]
+  at : EvidencePaths
+  symbol : Fact[String]
+  kind : Fact[String]
+  source : Fact[String?]
+  subjects : Fact[TokenSet]
+  grain : Fact[ReadOnlyArray[FieldRef]]
+  scope : Fact[ProfilePayload?]
+  parent : Fact[DatasetRef?]
+  clock : Fact[ProfilePayload?]
+  fields : Listing[Field]
+  dimensions : Listing[Dimension]
+  measures : Listing[Measure]
+}
+
+///|
+/// Constructs an immutable `Dataset` record, preserving ordered grain references.
+pub fn Dataset::new(
+  id~ : DatasetRef,
+  persistent_id~ : Fact[PersistentId?],
+  at~ : EvidencePaths,
+  symbol~ : Fact[String],
+  kind~ : Fact[String],
+  source~ : Fact[String?],
+  subjects~ : Fact[TokenSet],
+  grain~ : Fact[ReadOnlyArray[FieldRef]],
+  scope~ : Fact[ProfilePayload?],
+  parent~ : Fact[DatasetRef?],
+  clock~ : Fact[ProfilePayload?],
+  fields~ : Listing[Field],
+  dimensions~ : Listing[Dimension],
+  measures~ : Listing[Measure],
+) -> Dataset {
+  {
+    id,
+    persistent_id,
+    at,
+    symbol,
+    kind,
+    source,
+    subjects,
+    grain,
+    scope,
+    parent,
+    clock,
+    fields,
+    dimensions,
+    measures,
+  }
+}
+
+///|
+/// Returns the unified `ScopedRef` for this dataset.
+pub fn Dataset::scoped_ref(self : Dataset) -> ScopedRef {
+  Dataset(self.id)
+}
+
+///|
+/// Published directed relationship record with endpoint cardinalities, key, guard, and roles.
+#derive(Eq, Debug)
+pub struct Relation {
+  id : RelationRef
+  persistent_id : Fact[PersistentId?]
+  at : EvidencePaths
+  from : Fact[DatasetRef]
+  to : Fact[DatasetRef]
+  from_cardinality : Fact[Cardinality]
+  to_cardinality : Fact[Cardinality]
+  key : Fact[MatchKey]
+  guard_ : Fact[Guard?]
+  from_role : Fact[String?]
+  to_role : Fact[String?]
+}
+
+///|
+/// Constructs an immutable `Relation` record.
+pub fn Relation::new(
+  id~ : RelationRef,
+  persistent_id~ : Fact[PersistentId?],
+  at~ : EvidencePaths,
+  from~ : Fact[DatasetRef],
+  to~ : Fact[DatasetRef],
+  from_cardinality~ : Fact[Cardinality],
+  to_cardinality~ : Fact[Cardinality],
+  key~ : Fact[MatchKey],
+  guard_~ : Fact[Guard?],
+  from_role~ : Fact[String?],
+  to_role~ : Fact[String?],
+) -> Relation {
+  {
+    id,
+    persistent_id,
+    at,
+    from,
+    to,
+    from_cardinality,
+    to_cardinality,
+    key,
+    guard_,
+    from_role,
+    to_role,
+  }
+}
+
+///|
+/// Returns the unified `ScopedRef` for this relation.
+pub fn Relation::scoped_ref(self : Relation) -> ScopedRef {
+  Relation(self.id)
+}
+
+///|
+/// Published link record connecting a hub and participant via A/Z relation references.
+#derive(Eq, Debug)
+pub struct Link {
+  id : LinkRef
+  persistent_id : Fact[PersistentId?]
+  at : EvidencePaths
+  hub : Fact[DatasetRef]
+  participant : Fact[DatasetRef]
+  a_relation : Fact[RelationRef?]
+  z_relation : Fact[RelationRef?]
+  direction : Fact[LinkDirection]
+  guard_ : Fact[Guard?]
+}
+
+///|
+/// Constructs an immutable `Link` record.
+pub fn Link::new(
+  id~ : LinkRef,
+  persistent_id~ : Fact[PersistentId?],
+  at~ : EvidencePaths,
+  hub~ : Fact[DatasetRef],
+  participant~ : Fact[DatasetRef],
+  a_relation~ : Fact[RelationRef?],
+  z_relation~ : Fact[RelationRef?],
+  direction~ : Fact[LinkDirection],
+  guard_~ : Fact[Guard?],
+) -> Link {
+  {
+    id,
+    persistent_id,
+    at,
+    hub,
+    participant,
+    a_relation,
+    z_relation,
+    direction,
+    guard_,
+  }
+}
+
+///|
+/// Returns the unified `ScopedRef` for this link.
+pub fn Link::scoped_ref(self : Link) -> ScopedRef {
+  Link(self.id)
+}

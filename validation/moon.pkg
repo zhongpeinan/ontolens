@@ -1,0 +1,4 @@
+import {
+  "zhongpeinan/ontolens/model",
+  "zhongpeinan/ontolens/diagnostic",
+}

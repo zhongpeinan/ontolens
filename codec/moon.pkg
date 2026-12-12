@@ -1,0 +1,9 @@
+import {
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/immut/sorted_map",
+  "moonbitlang/core/json",
+  "moonbitlang/core/string",
+  "zhongpeinan/ontolens/model",
+  "zhongpeinan/ontolens/diagnostic",
+  "zhongpeinan/ontolens/validation",
+}

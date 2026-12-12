@@ -1,0 +1,676 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ontolens.dev/schema/model-ir.v1.schema.json",
+  "title": "OntoLens Model IR Snapshot (v1)",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "format",
+    "version",
+    "requires",
+    "source",
+    "datasets",
+    "relations",
+    "links"
+  ],
+  "properties": {
+    "format": {
+      "const": "ontolens/model-ir"
+    },
+    "version": {
+      "$ref": "#/$defs/Version"
+    },
+    "requires": {
+      "$ref": "#/$defs/TokenSet"
+    },
+    "source": {
+      "$ref": "#/$defs/Source"
+    },
+    "datasets": {
+      "allOf": [
+        { "$ref": "#/$defs/ListingBase" },
+        {
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/Dataset" }
+            }
+          }
+        }
+      ]
+    },
+    "relations": {
+      "allOf": [
+        { "$ref": "#/$defs/ListingBase" },
+        {
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/Relation" }
+            }
+          }
+        }
+      ]
+    },
+    "links": {
+      "allOf": [
+        { "$ref": "#/$defs/ListingBase" },
+        {
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/Link" }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "NonEmptyString": {
+      "type": "string",
+      "minLength": 1
+    },
+    "JsonPointer": {
+      "type": "string",
+      "pattern": "^(|/([^~]|~[01])*)$"
+    },
+    "EvidencePaths": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/JsonPointer" }
+    },
+    "TokenSet": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/NonEmptyString" }
+    },
+    "UnavailableReason": {
+      "type": "string",
+      "enum": ["omitted", "unsupported", "redacted"]
+    },
+    "Version": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["major", "minor"],
+      "properties": {
+        "major": { "type": "integer", "minimum": 0 },
+        "minor": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "Source": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["sha256", "profile", "revision", "adapter"],
+      "properties": {
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "profile": { "$ref": "#/$defs/NonEmptyString" },
+        "revision": { "type": ["string", "null"] },
+        "adapter": { "$ref": "#/$defs/NonEmptyString" }
+      }
+    },
+    "DatasetRef": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "prefixItems": [
+        { "const": "dataset" },
+        { "$ref": "#/$defs/NonEmptyString" }
+      ]
+    },
+    "FieldRef": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "prefixItems": [
+        { "const": "field" },
+        { "$ref": "#/$defs/NonEmptyString" },
+        { "$ref": "#/$defs/NonEmptyString" }
+      ]
+    },
+    "DimensionRef": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "prefixItems": [
+        { "const": "dimension" },
+        { "$ref": "#/$defs/NonEmptyString" },
+        { "$ref": "#/$defs/NonEmptyString" }
+      ]
+    },
+    "MeasureRef": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "prefixItems": [
+        { "const": "measure" },
+        { "$ref": "#/$defs/NonEmptyString" },
+        { "$ref": "#/$defs/NonEmptyString" }
+      ]
+    },
+    "RelationRef": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "prefixItems": [
+        { "const": "relation" },
+        { "$ref": "#/$defs/NonEmptyString" }
+      ]
+    },
+    "LinkRef": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "prefixItems": [
+        { "const": "link" },
+        { "$ref": "#/$defs/NonEmptyString" }
+      ]
+    },
+    "PersistentId": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["namespace", "token"],
+      "properties": {
+        "namespace": { "$ref": "#/$defs/NonEmptyString" },
+        "token": { "$ref": "#/$defs/NonEmptyString" }
+      }
+    },
+    "ProfilePayload": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["profile", "raw"],
+      "properties": {
+        "profile": { "$ref": "#/$defs/NonEmptyString" },
+        "raw": {}
+      }
+    },
+    "TypeDescriptor": {
+      "oneOf": [
+        { "$ref": "#/$defs/NonEmptyString" },
+        { "$ref": "#/$defs/ProfilePayload" }
+      ]
+    },
+    "Cardinality": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": ["zero_or_one", "one", "zero_or_more", "one_or_more"]
+        },
+        { "$ref": "#/$defs/ProfilePayload" }
+      ]
+    },
+    "LinkDirection": {
+      "oneOf": [
+        {
+          "type": "string",
+          "enum": ["undirected", "a_to_z", "z_to_a", "bidirectional"]
+        },
+        { "$ref": "#/$defs/ProfilePayload" }
+      ]
+    },
+    "TypedLiteral": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": true,
+          "required": ["kind"],
+          "properties": { "kind": { "const": "null" } }
+        },
+        {
+          "type": "object",
+          "additionalProperties": true,
+          "required": ["kind", "value"],
+          "properties": {
+            "kind": { "const": "bool" },
+            "value": { "type": "boolean" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": true,
+          "required": ["kind", "value"],
+          "properties": {
+            "kind": { "const": "int" },
+            "value": { "type": "string", "pattern": "^-?[0-9]+$" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": true,
+          "required": ["kind", "value"],
+          "properties": {
+            "kind": { "const": "number" },
+            "value": { "type": "number" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": true,
+          "required": ["kind", "value"],
+          "properties": {
+            "kind": { "const": "string" },
+            "value": { "type": "string" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": true,
+          "required": ["kind", "items"],
+          "properties": {
+            "kind": { "const": "array" },
+            "items": {
+              "type": "array",
+              "items": { "$ref": "#/$defs/TypedLiteral" }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": true,
+          "required": ["kind", "profile", "raw"],
+          "properties": {
+            "kind": { "const": "profile" },
+            "profile": { "$ref": "#/$defs/NonEmptyString" },
+            "raw": {}
+          }
+        }
+      ]
+    },
+    "MatchKey": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": true,
+          "required": ["op", "from", "to"],
+          "properties": {
+            "op": { "const": "eq" },
+            "from": { "$ref": "#/$defs/FieldRef" },
+            "to": { "$ref": "#/$defs/FieldRef" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": true,
+          "required": ["op", "inputs"],
+          "properties": {
+            "op": { "const": "and" },
+            "inputs": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/$defs/MatchKey" }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": true,
+          "required": ["op", "inputs"],
+          "properties": {
+            "op": { "const": "or" },
+            "inputs": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/$defs/MatchKey" }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": true,
+          "required": ["op", "inputs"],
+          "properties": {
+            "op": { "const": "prefer" },
+            "inputs": {
+              "type": "array",
+              "minItems": 2,
+              "maxItems": 2,
+              "items": { "$ref": "#/$defs/MatchKey" }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": true,
+          "required": ["op", "profile", "raw"],
+          "properties": {
+            "op": { "const": "opaque" },
+            "profile": { "$ref": "#/$defs/NonEmptyString" },
+            "raw": {}
+          }
+        }
+      ]
+    },
+    "Guard": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": true,
+          "required": ["op", "operand", "operator", "input"],
+          "properties": {
+            "op": { "const": "comparison" },
+            "operand": { "$ref": "#/$defs/FieldRef" },
+            "operator": { "$ref": "#/$defs/NonEmptyString" },
+            "input": { "$ref": "#/$defs/TypedLiteral" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": true,
+          "required": ["op", "inputs"],
+          "properties": {
+            "op": { "const": "all" },
+            "inputs": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/$defs/Guard" }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": true,
+          "required": ["op", "inputs"],
+          "properties": {
+            "op": { "const": "any" },
+            "inputs": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "#/$defs/Guard" }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": true,
+          "required": ["op", "profile", "raw"],
+          "properties": {
+            "op": { "const": "opaque" },
+            "profile": { "$ref": "#/$defs/NonEmptyString" },
+            "raw": {}
+          }
+        }
+      ]
+    },
+    "FactKnownBase": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["state", "value", "at"],
+      "not": { "required": ["reason"] },
+      "properties": {
+        "state": { "const": "known" },
+        "value": {},
+        "at": { "$ref": "#/$defs/EvidencePaths" },
+        "origins": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/EvidencePaths" }
+        }
+      }
+    },
+    "FactUnavailable": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["state", "reason", "at"],
+      "not": {
+        "anyOf": [{ "required": ["value"] }, { "required": ["origins"] }]
+      },
+      "properties": {
+        "state": { "const": "unavailable" },
+        "reason": { "$ref": "#/$defs/UnavailableReason" },
+        "at": { "$ref": "#/$defs/EvidencePaths" }
+      }
+    },
+    "FactBase": {
+      "oneOf": [
+        { "$ref": "#/$defs/FactKnownBase" },
+        { "$ref": "#/$defs/FactUnavailable" }
+      ]
+    },
+    "ListingBase": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": true,
+          "required": ["coverage", "items", "at"],
+          "not": { "required": ["reason"] },
+          "properties": {
+            "coverage": { "const": "complete" },
+            "items": { "type": "array" },
+            "at": { "$ref": "#/$defs/EvidencePaths" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": true,
+          "required": ["coverage", "items", "reason", "at"],
+          "properties": {
+            "coverage": { "const": "partial" },
+            "items": { "type": "array" },
+            "reason": { "$ref": "#/$defs/UnavailableReason" },
+            "at": { "$ref": "#/$defs/EvidencePaths" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": true,
+          "required": ["coverage", "items", "reason", "at"],
+          "properties": {
+            "coverage": { "const": "unavailable" },
+            "items": { "type": "array", "maxItems": 0 },
+            "reason": { "$ref": "#/$defs/UnavailableReason" },
+            "at": { "$ref": "#/$defs/EvidencePaths" }
+          }
+        }
+      ]
+    },
+    "Field": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "id",
+        "persistent_id",
+        "at",
+        "physical_column",
+        "logical_type",
+        "storage_type",
+        "nullable",
+        "unit",
+        "declared_roles"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/FieldRef" },
+        "persistent_id": { "$ref": "#/$defs/FactBase" },
+        "at": { "$ref": "#/$defs/EvidencePaths" },
+        "physical_column": { "$ref": "#/$defs/FactBase" },
+        "logical_type": { "$ref": "#/$defs/FactBase" },
+        "storage_type": { "$ref": "#/$defs/FactBase" },
+        "nullable": { "$ref": "#/$defs/FactBase" },
+        "unit": { "$ref": "#/$defs/FactBase" },
+        "declared_roles": { "$ref": "#/$defs/FactBase" }
+      }
+    },
+    "Dimension": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "id",
+        "persistent_id",
+        "at",
+        "symbol",
+        "source_field",
+        "output_type",
+        "groupable",
+        "filterable",
+        "projectable",
+        "operators",
+        "utc_bucket"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/DimensionRef" },
+        "persistent_id": { "$ref": "#/$defs/FactBase" },
+        "at": { "$ref": "#/$defs/EvidencePaths" },
+        "symbol": { "$ref": "#/$defs/FactBase" },
+        "source_field": { "$ref": "#/$defs/FactBase" },
+        "output_type": { "$ref": "#/$defs/FactBase" },
+        "groupable": { "$ref": "#/$defs/FactBase" },
+        "filterable": { "$ref": "#/$defs/FactBase" },
+        "projectable": { "$ref": "#/$defs/FactBase" },
+        "operators": { "$ref": "#/$defs/FactBase" },
+        "utc_bucket": { "$ref": "#/$defs/FactBase" }
+      }
+    },
+    "Measure": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "id",
+        "persistent_id",
+        "at",
+        "symbol",
+        "anchor",
+        "aggregation",
+        "sampling",
+        "statistics"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/MeasureRef" },
+        "persistent_id": { "$ref": "#/$defs/FactBase" },
+        "at": { "$ref": "#/$defs/EvidencePaths" },
+        "symbol": { "$ref": "#/$defs/FactBase" },
+        "anchor": { "$ref": "#/$defs/FactBase" },
+        "aggregation": { "$ref": "#/$defs/FactBase" },
+        "sampling": { "$ref": "#/$defs/FactBase" },
+        "statistics": { "$ref": "#/$defs/FactBase" }
+      }
+    },
+    "Dataset": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "id",
+        "persistent_id",
+        "at",
+        "symbol",
+        "kind",
+        "source",
+        "subjects",
+        "grain",
+        "scope",
+        "parent",
+        "clock",
+        "fields",
+        "dimensions",
+        "measures"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/DatasetRef" },
+        "persistent_id": { "$ref": "#/$defs/FactBase" },
+        "at": { "$ref": "#/$defs/EvidencePaths" },
+        "symbol": { "$ref": "#/$defs/FactBase" },
+        "kind": { "$ref": "#/$defs/FactBase" },
+        "source": { "$ref": "#/$defs/FactBase" },
+        "subjects": { "$ref": "#/$defs/FactBase" },
+        "grain": { "$ref": "#/$defs/FactBase" },
+        "scope": { "$ref": "#/$defs/FactBase" },
+        "parent": { "$ref": "#/$defs/FactBase" },
+        "clock": { "$ref": "#/$defs/FactBase" },
+        "fields": {
+          "allOf": [
+            { "$ref": "#/$defs/ListingBase" },
+            {
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": { "$ref": "#/$defs/Field" }
+                }
+              }
+            }
+          ]
+        },
+        "dimensions": {
+          "allOf": [
+            { "$ref": "#/$defs/ListingBase" },
+            {
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": { "$ref": "#/$defs/Dimension" }
+                }
+              }
+            }
+          ]
+        },
+        "measures": {
+          "allOf": [
+            { "$ref": "#/$defs/ListingBase" },
+            {
+              "properties": {
+                "items": {
+                  "type": "array",
+                  "items": { "$ref": "#/$defs/Measure" }
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "Relation": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "id",
+        "persistent_id",
+        "at",
+        "from",
+        "to",
+        "from_cardinality",
+        "to_cardinality",
+        "key",
+        "guard",
+        "from_role",
+        "to_role"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/RelationRef" },
+        "persistent_id": { "$ref": "#/$defs/FactBase" },
+        "at": { "$ref": "#/$defs/EvidencePaths" },
+        "from": { "$ref": "#/$defs/FactBase" },
+        "to": { "$ref": "#/$defs/FactBase" },
+        "from_cardinality": { "$ref": "#/$defs/FactBase" },
+        "to_cardinality": { "$ref": "#/$defs/FactBase" },
+        "key": { "$ref": "#/$defs/FactBase" },
+        "guard": { "$ref": "#/$defs/FactBase" },
+        "from_role": { "$ref": "#/$defs/FactBase" },
+        "to_role": { "$ref": "#/$defs/FactBase" }
+      }
+    },
+    "Link": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": [
+        "id",
+        "persistent_id",
+        "at",
+        "hub",
+        "participant",
+        "a_relation",
+        "z_relation",
+        "direction",
+        "guard"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/LinkRef" },
+        "persistent_id": { "$ref": "#/$defs/FactBase" },
+        "at": { "$ref": "#/$defs/EvidencePaths" },
+        "hub": { "$ref": "#/$defs/FactBase" },
+        "participant": { "$ref": "#/$defs/FactBase" },
+        "a_relation": { "$ref": "#/$defs/FactBase" },
+        "z_relation": { "$ref": "#/$defs/FactBase" },
+        "direction": { "$ref": "#/$defs/FactBase" },
+        "guard": { "$ref": "#/$defs/FactBase" }
+      }
+    }
+  }
+}

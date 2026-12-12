@@ -1,0 +1,46 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhongpeinan/ontolens/diagnostic"
+
+import {
+  "moonbitlang/core/debug",
+  "zhongpeinan/ontolens/model",
+}
+
+// Values
+pub fn pointer_child(@model.JsonPointer, String) -> @model.JsonPointer
+
+pub fn pointer_index(@model.JsonPointer, Int32) -> @model.JsonPointer
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub struct Diagnostic {
+  stage : Stage
+  severity : Severity
+  code : String
+  path : @model.JsonPointer
+  subject : @model.ScopedRef?
+  message : String
+}
+pub fn Diagnostic::error(stage~ : Stage, code~ : String, path~ : @model.JsonPointer, subject? : @model.ScopedRef, message~ : String) -> Self
+pub fn Diagnostic::warning(stage~ : Stage, code~ : String, path~ : @model.JsonPointer, subject? : @model.ScopedRef, message~ : String) -> Self
+
+#derive(Compare, Eq, Hash, @debug.Debug)
+pub(all) enum Severity {
+  Error
+  Warning
+}
+
+#derive(Compare, Eq, Hash, @debug.Debug)
+pub(all) enum Stage {
+  Utf8
+  JsonParse
+  Decode
+  Version
+  Validate
+}
+
+// Type aliases
+
+// Traits

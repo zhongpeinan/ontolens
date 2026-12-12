@@ -1,0 +1,37 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhongpeinan/ontolens/validation"
+
+import {
+  "moonbitlang/core/debug",
+  "zhongpeinan/ontolens/diagnostic",
+  "zhongpeinan/ontolens/model",
+}
+
+// Values
+pub let supported_major_version : Int32
+
+pub fn validate(@model.Snapshot, supported_features? : @model.TokenSet) -> ValidationOutcome
+
+pub fn validate_header(format~ : String, version~ : @model.Version, requires~ : @model.TokenSet, supported_features? : @model.TokenSet) -> ReadOnlyArray[@diagnostic.Diagnostic]
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub struct ValidatedSnapshot {
+  snapshot : @model.Snapshot
+}
+pub fn ValidatedSnapshot::as_snapshot(Self) -> @model.Snapshot
+
+#derive(Eq, @debug.Debug)
+pub enum ValidationOutcome {
+  Valid(ValidatedSnapshot)
+  Invalid(ReadOnlyArray[@diagnostic.Diagnostic])
+}
+pub fn ValidationOutcome::diagnostics(Self) -> ReadOnlyArray[@diagnostic.Diagnostic]
+pub fn ValidationOutcome::is_valid(Self) -> Bool
+pub fn ValidationOutcome::snapshot(Self) -> ValidatedSnapshot?
+
+// Type aliases
+
+// Traits
