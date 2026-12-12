@@ -44,3 +44,16 @@ jobs:
       - name: moon test --release
         run: |
           moon test --target all --release
+
+      - name: Set up Node for Observe checks
+        if: runner.os == 'Linux'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Check inspection CLI and JS/Wasm conformance
+        if: runner.os == 'Linux'
+        run: |
+          moon build --target js
+          node --test host/*.test.mjs
+          node --test conformance/observe.test.mjs

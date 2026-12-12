@@ -16,6 +16,39 @@ Then ensure `~/.moon/bin` is on your `PATH`, and verify:
 moon version
 ```
 
+## Inspect a model
+
+Use Node.js 22.13+ and MoonBit. From a clean checkout, build the JS
+bridge and add the repository's launcher to your shell's search path:
+
+```sh
+moon build --target js
+export PATH="$PWD/bin:$PATH"
+ontolens inspect model.wasm
+ontolens inspect model.wasm --entity network_device
+ontolens inspect model.wasm --relation alarm_main_network_device
+ontolens inspect model.wasm --relation alarm_main_network_device --json
+```
+
+Replace `model.wasm` with a Wasm file containing one
+`telora.build.information` section. The host reads metadata without running
+the module. The examples use IC identifiers; selectors match exact IDs.
+You can also use `node bin/ontolens` instead of modifying `PATH`.
+
+Counts describe observed records. A partial listing with zero items does
+not establish absence. Entity members and each edge direction carry their
+own coverage. Evidence paths are JSON Pointers into the original section.
+With `--json`, stdout contains one inspection object, including the source
+digest. Diagnostics go to stderr. Errors produce no inspection object.
+
+| Exit | Meaning |
+| --- | --- |
+| 0 | Overview or a found record |
+| 1 | File, artifact, validation or runtime error |
+| 2 | Invalid arguments, including conflicting selectors |
+| 3 | Absent: a complete inventory rules out the ID |
+| 4 | Unobserved: the inventory cannot establish absence |
+
 ## Development workflow
 
 From the repository root:
@@ -25,7 +58,8 @@ moon check          # type-check
 moon test           # run tests
 moon fmt            # format sources
 moon fmt --check    # verify formatting without writing
-moon run cmd/main   # run the CLI entrypoint
+moon build --target js
+node --test host/inspect_cli.test.mjs host/telora_host.test.mjs
 ```
 
 Optional local git hooks (runs `moon check` before each commit):
@@ -40,10 +74,48 @@ git config core.hooksPath .githooks
 Push and pull requests to `main` run `.github/workflows/stable_check.yml`:
 install MoonBit, then `moon check --deny-warn`, format verification, and
 `moon test` (debug and release) across Ubuntu, macOS, and Windows.
+Ubuntu also runs the host, CLI and JS/Wasm conformance checks below.
+
+## Observe release checks
+
+From the repository root, with `ONTOLENS_IC_WASM` unset:
+
+```sh
+moon test --target js,wasm
+moon build --target js
+node --test host/*.test.mjs
+node --test conformance/observe.test.mjs
+```
+
+The conformance suite compares parsed JS and Wasm observations with
+independent expectations for the [RFC 002 test matrix](docs/rfc/002-model-ir.md#7-test-plan-and-stabilization-criteria).
+No private artifact or sibling checkout is needed.
+
+For a separate IC reconciliation, explicitly supply a local artifact after
+building the bridge. The tests do not download or run the guest module.
+
+```sh
+export ONTOLENS_IC_WASM=/absolute/path/to/ic-model.wasm
+moon test --target js
+node --test host/*.test.mjs
+bin/ontolens inspect "$ONTOLENS_IC_WASM" --relation alarm_main_network_device --json
+```
+
+The reference run used SHA-256
+`1ff8caadd2738062e0307e336cb16e7872f807c6e8b279d68adaf18eb29c2528`.
+No discrepancies were found for observed IDs, entity adjacency, alarm
+guard, ordered Prefer branches, both tenant predicates, merged link key
+or the checked evidence pointers. These checks do not imply complete
+publication of the model. For another digest, the test locates records
+by ID instead of assuming the reference instruction offsets.
+
+The matrix checks stale correspondence against IDs returned by the index
+and compares endpoint keys in the test harness. These are release checks,
+not a public cross-version alignment or lint API.
 
 ## Layout
 
 - `moon.mod` — module metadata
 - `ontolens.mbt` — library package
 - `ontolens_test.mbt` / `ontolens_wbtest.mbt` — blackbox / whitebox tests
-- `cmd/main` — executable package (`moon run cmd/main`)
+- `bin/ontolens` and `host/` — inspection CLI, Wasm extraction and MoonBit bridge

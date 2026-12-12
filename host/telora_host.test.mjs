@@ -1,163 +1,19 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   TELORA_SECTION_NAME,
   adaptTeloraWasm,
-  adaptTeloraWasmFile,
-  extractTeloraSection,
 } from "./telora_host.mjs";
 
-function encodeU32Leb128(value) {
-  const bytes = [];
-  let v = value >>> 0;
-  do {
-    let byte = v & 0x7f;
-    v >>>= 7;
-    if (v !== 0) byte |= 0x80;
-    bytes.push(byte);
-  } while (v !== 0);
-  return Uint8Array.from(bytes);
-}
-
-function buildTestWasm(customSections = []) {
-  const chunks = [Uint8Array.from([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00])];
-  for (const { name, payload } of customSections) {
-    const nameBytes = new TextEncoder().encode(name);
-    const nameLen = encodeU32Leb128(nameBytes.length);
-    const payloadBytes =
-      payload instanceof Uint8Array
-        ? payload
-        : new TextEncoder().encode(payload);
-    const secBodyLen = nameLen.length + nameBytes.length + payloadBytes.length;
-    chunks.push(Uint8Array.from([0x00])); // custom section id
-    chunks.push(encodeU32Leb128(secBodyLen));
-    chunks.push(nameLen);
-    chunks.push(nameBytes);
-    chunks.push(payloadBytes);
-  }
-  const total = chunks.reduce((sum, c) => sum + c.length, 0);
-  const out = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    out.set(chunk, offset);
-    offset += chunk.length;
-  }
-  return out;
-}
-
-function resolveJsonPointer(doc, pointer) {
-  if (pointer === "") return doc;
-  const parts = pointer
-    .slice(1)
-    .split("/")
-    .map((seg) => seg.replace(/~1/g, "/").replace(/~0/g, "~"));
-  let cur = doc;
-  for (const part of parts) {
-    assert.ok(cur !== null && cur !== undefined, `unresolvable pointer ${pointer} at ${part}`);
-    cur = Array.isArray(cur) ? cur[Number(part)] : cur[part];
-  }
-  return cur;
-}
-
-const SYNTHETIC_TELORA_JSON = JSON.stringify({
-  version: 1,
-  entries: {
-    "ontology.knowledge": {
-      knowledge_contract: "ontology-knowledge-javascript-v1",
-      data: {
-        revision: "synthetic-v1",
-        instructions: [
-          [
-            "dataset",
-            {
-              id: "alarm",
-              kind: "Event",
-              source: "alarm_src",
-              subjects: [{ entity: "Alarm", field: "id" }],
-              grain: ["tenant_id", "id"],
-              scope: [],
-              clock: "ts",
-              fields: [
-                { name: "id", column: "id", type: "String", storage_type: "String", nullable: false, unit: null, roles: [] },
-                { name: "res_id", column: "res_id", type: "String", storage_type: "String", nullable: true, unit: null, roles: [] },
-                { name: "tenant_id", column: "tenant_id", type: "String", storage_type: "String", nullable: false, unit: null, roles: [] },
-                { name: "mecategory", column: "mecategory", type: "String", storage_type: "String", nullable: true, unit: null, roles: [] },
-              ],
-            },
-          ],
-          [
-            "dataset",
-            {
-              id: "device",
-              kind: "Entity",
-              source: "device_src",
-              subjects: [{ entity: "Device", field: "id" }],
-              grain: ["tenant_id", "id"],
-              scope: [],
-              clock: null,
-              fields: [
-                { name: "id", column: "id", type: "String", storage_type: "String", nullable: false, unit: null, roles: [] },
-                { name: "serial_identity", column: "serial", type: "String", storage_type: "String", nullable: true, unit: null, roles: [] },
-                { name: "tenant_id", column: "tenant_id", type: "String", storage_type: "String", nullable: false, unit: null, roles: [] },
-              ],
-            },
-          ],
-          [
-            "capabilities",
-            {
-              dimensions: [],
-              measures: [],
-              relations: [
-                {
-                  id: "alarm_main_device",
-                  from_dataset: "alarm",
-                  to_dataset: "device",
-                  cardinality: { from: "Many0", to: "Optional" },
-                  guard: { field: "mecategory", op: "Eq", input: { Text: "NetworkElement" } },
-                  key: {
-                    op: "prefer",
-                    inputs: [
-                      {
-                        op: "and",
-                        inputs: [
-                          { op: "eq", from: "res_id", to: "id" },
-                          { op: "eq", from: "tenant_id", to: "tenant_id" },
-                        ],
-                      },
-                      {
-                        op: "and",
-                        inputs: [
-                          { op: "eq", from: "res_id", to: "serial_identity" },
-                          { op: "eq", from: "tenant_id", to: "tenant_id" },
-                        ],
-                      },
-                    ],
-                  },
-                },
-              ],
-              links: [],
-            },
-          ],
-          [
-            "relations",
-            {
-              relations: [
-                {
-                  id: "alarm_main_device",
-                  from: { dataset: "alarm", role: "device" },
-                  to: { dataset: "device", role: "id" },
-                },
-              ],
-              alternatives: [],
-            },
-          ],
-        ],
-      },
-    },
-  },
-});
+import {
+  buildTestWasm,
+  resolveJsonPointer,
+  SYNTHETIC_TELORA_JSON,
+} from "./telora_fixture.mjs";
 
 test("extracts and adapts valid synthetic Wasm without instantiating module", async () => {
   const wasmBytes = buildTestWasm([
@@ -281,154 +137,157 @@ const IC_WASM_PATH = process.env.ONTOLENS_IC_WASM;
 const PINNED_IC_SHA =
   "1ff8caadd2738062e0307e336cb16e7872f807c6e8b279d68adaf18eb29c2528";
 
+const cli = fileURLToPath(new URL("../bin/ontolens", import.meta.url));
+
+function inspectIC(...selectors) {
+  return JSON.parse(execFileSync(process.execPath, [
+    cli, "inspect", "--json", ...selectors, "--", IC_WASM_PATH,
+  ], { encoding: "utf8" }));
+}
+
+function assertIds(inspection, expected, label) {
+  assert.equal(inspection.count, inspection.items.length, label);
+  const reported = new Set(inspection.items.map((id) => JSON.stringify(id)));
+  assert.equal(reported.size, inspection.count, label);
+  assert.deepEqual(reported, new Set(expected.map((id) => JSON.stringify(id))), label);
+}
+
+function locateRelation(instructions, tag, id) {
+  const instructionIndex = instructions.findIndex(([instructionTag, record]) =>
+    instructionTag === tag && record.relations.some((relation) => relation.id === id),
+  );
+  assert.notEqual(instructionIndex, -1, id);
+  const relations = instructions[instructionIndex][1].relations;
+  const relationIndex = relations.findIndex((relation) => relation.id === id);
+  return {
+    record: relations[relationIndex],
+    pointer: `/entries/ontology.knowledge/data/instructions/${instructionIndex}/1/relations/${relationIndex}`,
+  };
+}
+
+function assertEvidence(rawInfo, fact, path, value) {
+  assert.equal(fact.state, "known", path);
+  assert.deepEqual(fact.at, [path]);
+  assert.deepEqual(resolveJsonPointer(rawInfo, path), value);
+}
+
+function assertKey(actual, raw, fromDataset, toDataset) {
+  assert.equal(actual.op, raw.op);
+  if (raw.op === "eq") {
+    assert.deepEqual(actual.from, ["field", fromDataset, raw.from]);
+    assert.deepEqual(actual.to, ["field", toDataset, raw.to]);
+    return;
+  }
+  assert.equal(actual.inputs.length, raw.inputs.length);
+  for (const [index, input] of raw.inputs.entries()) {
+    assertKey(actual.inputs[index], input, fromDataset, toDataset);
+  }
+}
+
 test(
-  "opt-in IC integration test verifies IDs, evidence pointers, guards, Prefer order, and merged link key",
-  { skip: !IC_WASM_PATH },
+  "reconciles IC inspection JSON against the artifact supplied via ONTOLENS_IC_WASM",
+  { skip: IC_WASM_PATH ? false : "set ONTOLENS_IC_WASM to an explicit artifact path" },
   async () => {
     const wasmBytes = await fs.readFile(IC_WASM_PATH);
-    const extracted = extractTeloraSection(wasmBytes);
-    assert.equal(extracted.ok, true);
-    const rawInfo = JSON.parse(
-      new TextDecoder("utf-8", { fatal: true }).decode(extracted.sectionBytes),
+    const sha256 = crypto.createHash("sha256").update(wasmBytes).digest("hex");
+    const sections = WebAssembly.Module.customSections(
+      new WebAssembly.Module(wasmBytes), "telora.build.information",
     );
+    assert.equal(sections.length, 1);
+    const rawInfo = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(sections[0]));
+    const instructions = rawInfo.entries["ontology.knowledge"].data.instructions;
+    const datasets = instructions
+      .filter(([tag]) => tag === "dataset").map(([, value]) => value);
+    const capabilities = instructions
+      .filter(([tag]) => tag === "capabilities").map(([, value]) => value);
+    const rawRelations = capabilities.flatMap((cap) => cap.relations);
 
-    const res = await adaptTeloraWasmFile(IC_WASM_PATH);
-    assert.equal(res.ok, true, JSON.stringify(res.diagnostics));
+    const overview = inspectIC();
+    assert.equal(overview.source.sha256, sha256);
+    assertIds(overview.datasets, datasets.map(({ id }) => ["dataset", id]), "datasets");
+    assertIds(overview.relations, rawRelations.map(({ id }) => ["relation", id]), "relations");
+    assertIds(overview.links, capabilities.flatMap((cap) =>
+      cap.links.map(({ id }) => ["link", id])), "links");
+    for (const listing of [overview.datasets, overview.relations, overview.links]) {
+      assert.equal(listing.coverage, "partial");
+    }
 
-    const snap = res.snapshot;
-    assert.equal(snap.datasets.coverage, "partial");
-    assert.equal(snap.relations.coverage, "partial");
-    assert.equal(snap.links.coverage, "partial");
+    const deviceId = "network_device";
+    const rawDevice = datasets.find(({ id }) => id === deviceId);
+    assert.ok(rawDevice);
+    const device = inspectIC("--entity", deviceId);
+    assert.equal(device.status, "found");
+    assert.equal(device.source.sha256, sha256);
+    assert.deepEqual(device.record.subjects.value, rawDevice.subjects.map(({ entity, field }) => ({
+      entity, field: ["field", deviceId, field],
+    })));
+    for (const [collection, kind] of [["dimensions", "dimension"], ["measures", "measure"]]) {
+      const members = capabilities.flatMap((cap) => cap[collection]);
+      assertIds(device[collection], members.filter(({ dataset }) => dataset === deviceId)
+        .map(({ id }) => [kind, deviceId, id]), collection);
+    }
+    for (const [direction, endpoint] of [["incoming", "to_dataset"], ["outgoing", "from_dataset"]]) {
+      assertIds(device[direction], rawRelations.filter((raw) => raw[endpoint] === deviceId)
+        .map(({ id }) => ["relation", id]), direction);
+    }
 
-    // Independently enumerate IDs from raw telora.build.information
-    const insts = rawInfo.entries["ontology.knowledge"].data.instructions;
-    const rawDatasetIds = new Set(
-      insts.filter((x) => x[0] === "dataset").map((x) => x[1].id),
-    );
-    const rawCaps = insts.find((x) => x[0] === "capabilities")[1];
-    const rawRelationIds = new Set(rawCaps.relations.map((r) => r.id));
-    const rawLinkIds = new Set(rawCaps.links.map((l) => l.id));
-    const rawDimKeys = new Set(
-      rawCaps.dimensions.map((d) => `${d.dataset}::${d.id}`),
-    );
-    const rawMeasKeys = new Set(
-      rawCaps.measures.map((m) => `${m.dataset}::${m.id}`),
-    );
+    const alarmId = "alarm_main_network_device";
+    const alarm = inspectIC("--relation", alarmId);
+    assert.equal(alarm.status, "found");
+    assert.equal(alarm.source.sha256, sha256);
+    const { record: rawAlarm, pointer: alarmPath } = locateRelation(instructions, "capabilities", alarmId);
+    const { record: declaration, pointer: declarationPath } =
+      locateRelation(instructions, "relations", alarmId);
+    const { record: relation } = alarm;
 
-    const snapDatasetIds = new Set(snap.datasets.items.map((d) => d.id[1]));
-    const snapRelationIds = new Set(snap.relations.items.map((r) => r.id[1]));
-    const snapLinkIds = new Set(snap.links.items.map((l) => l.id[1]));
-    const snapDimKeys = new Set(
-      snap.datasets.items.flatMap((d) =>
-        d.dimensions.items.map((dim) => `${dim.id[1]}::${dim.id[2]}`),
-      ),
-    );
-    const snapMeasKeys = new Set(
-      snap.datasets.items.flatMap((d) =>
-        d.measures.items.map((m) => `${m.id[1]}::${m.id[2]}`),
-      ),
-    );
-
-    assert.deepEqual(snapDatasetIds, rawDatasetIds);
-    assert.deepEqual(snapRelationIds, rawRelationIds);
-    assert.deepEqual(snapLinkIds, rawLinkIds);
-    assert.deepEqual(snapDimKeys, rawDimKeys);
-    assert.deepEqual(snapMeasKeys, rawMeasKeys);
-
-    const netDev = snap.datasets.items.find((d) => d.id[1] === "network_device");
-    assert.ok(netDev);
-    assert.deepEqual(netDev.subjects.value, [
-      { entity: "Device", field: ["field", "network_device", "id"] },
-    ]);
-
-    // Check alarm_main_network_device
-    const alarmRel = snap.relations.items.find(
-      (r) => r.id[1] === "alarm_main_network_device",
-    );
-    assert.ok(alarmRel);
-    assert.equal(alarmRel.key.value.op, "prefer");
-    assert.deepEqual(alarmRel.key.value.inputs[0], {
-      op: "and",
-      inputs: [
-        {
-          op: "eq",
-          from: ["field", "current_alarm", "res_id"],
-          to: ["field", "network_device", "id"],
-        },
-        {
-          op: "eq",
-          from: ["field", "current_alarm", "tenant_id"],
-          to: ["field", "network_device", "tenant_id"],
-        },
-      ],
-    });
-    assert.deepEqual(alarmRel.key.value.inputs[1], {
-      op: "and",
-      inputs: [
-        {
-          op: "eq",
-          from: ["field", "current_alarm", "res_id"],
-          to: ["field", "network_device", "serial_identity"],
-        },
-        {
-          op: "eq",
-          from: ["field", "current_alarm", "tenant_id"],
-          to: ["field", "network_device", "tenant_id"],
-        },
-      ],
-    });
-    assert.deepEqual(alarmRel.guard.value, {
+    assert.deepEqual(relation.from.value, ["dataset", rawAlarm.from_dataset]);
+    assert.deepEqual(relation.to.value, ["dataset", rawAlarm.to_dataset]);
+    assertEvidence(rawInfo, relation.from_role, declarationPath + "/from/role", declaration.from.role);
+    assertEvidence(rawInfo, relation.to_role, declarationPath + "/to/role", declaration.to.role);
+    assert.equal(relation.from_role.value, declaration.from.role);
+    assert.equal(relation.to_role.value, declaration.to.role);
+    assertEvidence(rawInfo, relation.guard, alarmPath + "/guard", rawAlarm.guard);
+    assert.deepEqual(relation.guard.value, {
       op: "comparison",
-      operand: ["field", "current_alarm", "mecategory"],
-      operator: "Eq",
-      input: { kind: "string", value: "NetworkElement" },
+      operand: ["field", rawAlarm.from_dataset, rawAlarm.guard.field],
+      operator: rawAlarm.guard.op,
+      input: { kind: "string", value: rawAlarm.guard.input.Text },
     });
-    assert.equal(alarmRel.from_role.value, "device");
-    assert.equal(alarmRel.to_role.value, "id");
 
-    // Verify all evidence pointers resolve cleanly against raw metadata
-    assert.ok(resolveJsonPointer(rawInfo, alarmRel.key.at[0]).op === "prefer");
-    assert.equal(resolveJsonPointer(rawInfo, alarmRel.from_role.at[0]), "device");
-    if (res.sha256 === PINNED_IC_SHA) {
-      assert.deepEqual(alarmRel.key.at, [
+    assertEvidence(rawInfo, relation.key, alarmPath + "/key", rawAlarm.key);
+    assertKey(relation.key.value, rawAlarm.key, rawAlarm.from_dataset, rawAlarm.to_dataset);
+    assert.equal(rawAlarm.key.op, "prefer");
+    assert.equal(rawAlarm.key.inputs.length, 2);
+    for (const branch of rawAlarm.key.inputs) {
+      assert.equal(branch.op, "and");
+      assert.ok(branch.inputs.some(({ op, from, to }) =>
+        op === "eq" && from === "tenant_id" && to === "tenant_id",
+      ));
+    }
+    if (sha256 === PINNED_IC_SHA) {
+      assert.deepEqual(relation.key.at, [
         "/entries/ontology.knowledge/data/instructions/88/1/relations/31/key",
       ]);
-      assert.deepEqual(alarmRel.from_role.at, [
+      assert.deepEqual(relation.from_role.at, [
         "/entries/ontology.knowledge/data/instructions/89/1/relations/31/from/role",
       ]);
     }
 
-    // Check physical_link_attached_device merged Or key
-    const mergedLinkRel = snap.relations.items.find(
-      (r) => r.id[1] === "physical_link_attached_device",
-    );
-    assert.ok(mergedLinkRel);
-    assert.deepEqual(mergedLinkRel.key.value, {
-      op: "or",
-      inputs: [
-        {
-          op: "eq",
-          from: ["field", "physical_link", "a_ne_res_id"],
-          to: ["field", "network_device", "id"],
-        },
-        {
-          op: "eq",
-          from: ["field", "physical_link", "z_ne_res_id"],
-          to: ["field", "network_device", "id"],
-        },
-      ],
-    });
+    const mergedId = "physical_link_attached_device";
+    const merged = inspectIC("--relation", mergedId);
+    assert.equal(merged.status, "found");
+    const { record: rawMerged, pointer: mergedPath } =
+      locateRelation(instructions, "capabilities", mergedId);
+    assert.equal(rawMerged.key.op, "or");
+    assert.equal(rawMerged.key.inputs.length, 2);
+    assertEvidence(rawInfo, merged.record.key, mergedPath + "/key", rawMerged.key);
+    assertKey(merged.record.key.value, rawMerged.key, rawMerged.from_dataset, rawMerged.to_dataset);
 
-    // Check compound Any + to-side guard
-    const apGuardRel = snap.relations.items.find(
-      (r) => r.id[1] === "ap_ssid_kpi_of_device",
-    );
-    assert.ok(apGuardRel);
-    assert.equal(apGuardRel.guard.value.op, "any");
-    assert.deepEqual(apGuardRel.guard.value.inputs[0].operand, [
-      "field",
-      "network_device",
-      "classification",
+    const compound = inspectIC("--relation", "ap_ssid_kpi_of_device");
+    assert.equal(compound.status, "found");
+    assert.equal(compound.record.guard.value.op, "any");
+    assert.deepEqual(compound.record.guard.value.inputs[0].operand, [
+      "field", "network_device", "classification",
     ]);
   },
 );

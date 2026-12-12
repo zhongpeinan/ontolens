@@ -151,11 +151,7 @@ async function loadBridge(bridgePath) {
   return bridgeCache.get(resolved);
 }
 
-/**
- * Extracts `telora.build.information` from Wasm bytes and adapts it to a
- * validated Model IR snapshot via the pure MoonBit core.
- */
-export async function adaptTeloraWasm(wasmBytes, options = {}) {
+async function withTeloraSection(wasmBytes, options, runBridge) {
   const limits = {
     maxSectionBytes:
       options.limits?.maxSectionBytes ?? DEFAULT_LIMITS.maxSectionBytes,
@@ -191,17 +187,34 @@ export async function adaptTeloraWasm(wasmBytes, options = {}) {
   }
 
   const bridge = await loadBridge(options.bridgePath);
-  const rawResult = bridge.adapt_telora_to_json(
+  const rawResult = runBridge(bridge, [
     sectionJson,
     extracted.sha256,
     limits.maxSectionBytes,
     limits.maxRecords,
     limits.maxExpressionDepth,
-  );
+  ]);
   return {
     sha256: extracted.sha256,
     ...JSON.parse(rawResult),
   };
+}
+
+/**
+ * Extracts `telora.build.information` from Wasm bytes and adapts it to a
+ * validated Model IR snapshot via the pure MoonBit core.
+ */
+export async function adaptTeloraWasm(wasmBytes, options = {}) {
+  return withTeloraSection(wasmBytes, options, (bridge, args) =>
+    bridge.adapt_telora_to_json(...args),
+  );
+}
+
+/** Queries the semantic index for the artifact's overview, entity, or relation. */
+export async function inspectTeloraWasm(wasmBytes, { kind, id = "" }, options = {}) {
+  return withTeloraSection(wasmBytes, options, (bridge, args) =>
+    bridge.inspect_telora_to_json(...args, kind, id),
+  );
 }
 
 /**

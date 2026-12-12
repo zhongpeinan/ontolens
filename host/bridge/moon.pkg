@@ -2,6 +2,8 @@ import {
   "zhongpeinan/ontolens/adapter/telora",
   "zhongpeinan/ontolens/codec",
   "zhongpeinan/ontolens/diagnostic",
+  "zhongpeinan/ontolens/index",
+  "zhongpeinan/ontolens/model",
 }
 
 supported_targets = "js"

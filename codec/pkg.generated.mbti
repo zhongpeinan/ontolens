@@ -4,6 +4,7 @@ package "zhongpeinan/ontolens/codec"
 import {
   "moonbitlang/core/debug",
   "zhongpeinan/ontolens/diagnostic",
+  "zhongpeinan/ontolens/index",
   "zhongpeinan/ontolens/model",
   "zhongpeinan/ontolens/validation",
 }
@@ -16,6 +17,12 @@ pub fn decode_raw_utf8(BytesView, max_nesting_depth? : Int32) -> DecodeOutcome[@
 pub fn decode_str(String, supported_features? : @model.TokenSet, max_nesting_depth? : Int32) -> DecodeOutcome[@validation.ValidatedSnapshot]
 
 pub fn decode_utf8(BytesView, supported_features? : @model.TokenSet, max_nesting_depth? : Int32) -> DecodeOutcome[@validation.ValidatedSnapshot]
+
+pub fn encode_inspection_entity(@index.SemanticIndex, @model.DatasetRef) -> String
+
+pub fn encode_inspection_overview(@index.SemanticIndex) -> String
+
+pub fn encode_inspection_relation(@index.SemanticIndex, @model.RelationRef) -> String
 
 pub fn encode_str(@model.Snapshot) -> String
 

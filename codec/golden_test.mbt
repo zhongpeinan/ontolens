@@ -343,3 +343,105 @@ test "golden snapshot round-trips identically and matches canonical encoding" {
   assert_true(second.is_ok())
   assert_eq(second.value(), Some(round_tripped))
 }
+
+///|
+test "inspection reports found records and query-specific coverage" {
+  let index = @index.SemanticIndex::new(build_golden_snapshot())
+  let dataset = @model.DatasetRef::new("participant")
+  let entity = @json.parse(@codec.encode_inspection_entity(index, dataset))
+  assert_true(
+    entity
+    is {
+      "status": String("found"),
+      "at": Array([String("/datasets/1")]),
+      "record": { "id": Array([String("dataset"), String("participant")]), .. },
+      "fields": { "count": Number(4.0, ..), "coverage": String("partial"), .. },
+      "measures": {
+        "count": Number(0.0, ..),
+        "coverage": String("unavailable"),
+        ..
+      },
+      "incoming": {
+        "count": Number(1.0, ..),
+        "coverage": String("complete"),
+        ..
+      },
+      "outgoing": {
+        "count": Number(0.0, ..),
+        "coverage": String("complete"),
+        ..
+      },
+      ..
+    },
+  )
+  let relation = @model.RelationRef::new("hub_primary_participant")
+  let detail = @json.parse(@codec.encode_inspection_relation(index, relation))
+  assert_true(
+    detail
+    is {
+      "status": String("found"),
+      "record": {
+        "key": {
+          "value": { "op": String("prefer"), .. },
+          "origins": {
+            "/inputs/0": Array([String("/raw/branches/primary")]),
+            ..
+          },
+          ..
+        },
+        ..
+      },
+      ..
+    },
+  )
+}
+
+///|
+test "inspection reports absence with complete coverage evidence" {
+  let index = @index.SemanticIndex::new(build_golden_snapshot())
+  let missing = @model.RelationRef::new("missing")
+  let detail = @json.parse(@codec.encode_inspection_relation(index, missing))
+  assert_true(
+    detail
+    is {
+      "status": String("absent"),
+      "coverage": String("complete"),
+      "at": Array([String("/relations")]),
+      "reason": Null,
+      ..
+    },
+  )
+}
+
+///|
+test "inspection reports unobserved identifiers with partial coverage evidence" {
+  let golden = build_golden_snapshot().as_snapshot()
+  let snapshot = @model.Snapshot::new(
+    requires=golden.requires,
+    source=golden.source,
+    datasets=@model.Listing::partial(
+      [..golden.datasets.items()],
+      reason=Redacted,
+      at=@model.EvidencePaths::parse(["/datasets"]),
+    ),
+    relations=golden.relations,
+    links=golden.links,
+  )
+  guard @validation.validate(snapshot, supported_features=golden.requires)
+    is Valid(validated) else {
+    fail("partial snapshot failed validation")
+  }
+  let index = @index.SemanticIndex::new(validated)
+  let missing = @model.DatasetRef::new("missing")
+  let detail = @json.parse(@codec.encode_inspection_entity(index, missing))
+  assert_true(
+    detail
+    is {
+      "status": String("unobserved"),
+      "coverage": String("partial"),
+      "at": Array([String("/datasets")]),
+      "reason": String("redacted"),
+      ..
+    },
+  )
+}
