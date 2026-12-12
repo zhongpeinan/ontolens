@@ -1,0 +1,16 @@
+package ontolens:research;
+
+interface inspection {
+    enum lookup-kind { entity, relation }
+
+    resource session {
+        overview: func() -> string;
+        lookup: func(kind: lookup-kind, id: string) -> result<string, string>;
+    }
+
+    load: func(section-json: string, sha256: string, max-section-bytes: s32, max-records: s32, max-expression-depth: s32) -> result<session, string>;
+}
+
+world inspect {
+    export inspection;
+}
