@@ -60,6 +60,7 @@ pub struct Dimension {
   projectable : Fact[Bool]
   operators : Fact[TokenSet]
   utc_bucket : Fact[String?]
+  computed : Fact[Bool]?
 }
 
 ///|
@@ -76,6 +77,7 @@ pub fn Dimension::new(
   projectable~ : Fact[Bool],
   operators~ : Fact[TokenSet],
   utc_bucket~ : Fact[String?],
+  computed? : Fact[Bool],
 ) -> Dimension {
   {
     id,
@@ -89,6 +91,7 @@ pub fn Dimension::new(
     projectable,
     operators,
     utc_bucket,
+    computed,
   }
 }
 

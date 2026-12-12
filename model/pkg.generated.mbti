@@ -88,8 +88,9 @@ pub struct Dimension {
   projectable : Fact[Bool]
   operators : Fact[TokenSet]
   utc_bucket : Fact[String?]
+  computed : Fact[Bool]?
 }
-pub fn Dimension::new(id~ : DimensionRef, persistent_id~ : Fact[PersistentId?], at~ : EvidencePaths, symbol~ : Fact[String], source_field~ : Fact[FieldRef?], output_type~ : Fact[TypeDescriptor], groupable~ : Fact[Bool], filterable~ : Fact[Bool], projectable~ : Fact[Bool], operators~ : Fact[TokenSet], utc_bucket~ : Fact[String?]) -> Self
+pub fn Dimension::new(id~ : DimensionRef, persistent_id~ : Fact[PersistentId?], at~ : EvidencePaths, symbol~ : Fact[String], source_field~ : Fact[FieldRef?], output_type~ : Fact[TypeDescriptor], groupable~ : Fact[Bool], filterable~ : Fact[Bool], projectable~ : Fact[Bool], operators~ : Fact[TokenSet], utc_bucket~ : Fact[String?], computed? : Fact[Bool]) -> Self
 pub fn Dimension::same_identity(Self, Self) -> Bool
 pub fn Dimension::same_observation(Self, Self) -> Bool
 pub fn Dimension::scoped_ref(Self) -> ScopedRef

@@ -10,6 +10,8 @@ A domain contract declares which datasets must satisfy obligations and how the v
 
 ## Motivation
 
+A contract must contain at least one rule. An empty rule set is a configuration error at `/rules`. The version must equal 1 without decimal rounding. Reject lossy versions at `/version` before evaluating findings.
+
 If removing both physical link endpoints also removes a dataset from the input to a parity check, a broken model can appear to pass. A vendor dimension or clock can disappear in the same way. Explicit subject inventories keep obligations in scope when their members disappear. Evidence-aware evaluation also lets an observed endpoint establish existence when an adapter publishes only part of the edge inventory.
 
 ## Guide-level explanation
@@ -73,7 +75,7 @@ Coverage reflects the relevant observations, including unavailable facts, and ca
 - A/Z coverage asks whether each required participant has at least one qualifying published endpoint for the configured hub. One observed endpoint suffices even with partial coverage.
 - A/Z parity compares the multisets of published A and Z relationship signatures under a swap. Direction, ownership, endpoint cardinalities, ordered match-key expressions and auxiliary predicates participate. Field correspondence is scoped to the hub. Duplicate signatures retain multiplicity. Missing Z or an extra copy of A is conclusive with complete relevant observations. With partial coverage an unmatched signature may have an unobserved counterpart, so parity can remain unknown. Both inventories empty can satisfy parity while endpoint coverage fails.
 - Vendor groupability resolves the bound dimension and checks its observed groupability. A complete listing proves absence when the dimension is missing. A partial listing leaves a miss unknown. A known false flag fails and a known true flag passes.
-- KPI clock operators require an observed clock declaration and resolve the configured clock dimension. An unavailable declaration yields unknown and a known null declaration fails. The known dimension operator set must contain every required operator. Additional operators are allowed. A known set missing a required operator fails. Unavailable operator evidence yields unknown.
+- KPI clock operators require a direct, filterable, non-computed and unbucketed dimension sourced from the declared clock field of the same dataset. The Telora v1 clock payload names the local field. DateTimeUtc accepts a temporal or Text output and EpochMillis accepts its nominal or Integer representation. Known mismatches and known null clocks or sources fail. Unsupported profiles and unavailable prerequisites yield unknown. Older snapshots may omit the optional dimension fact `computed`, leaving raw status unknown. Once identity and type are established, the known operator set must contain every required operator. Additional operators are allowed.
 
 The current Telora adapter reports partial dataset and relationship inventories, and some tags or facts may be unavailable. The initial IC artifact can demonstrate positive witnesses. Complete Model IR mutation fixtures establish negative cases that require a closed inventory. Static checks cover published structure. Runtime neighbor traversal and KPI execution require their own tests.
 

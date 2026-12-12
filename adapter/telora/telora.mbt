@@ -986,6 +986,11 @@ fn lower_dimension(
 
   let groupable = lower_optional_bool(obj, "groupable", dim_ptr)
   let filterable = lower_optional_bool(obj, "filterable", dim_ptr)
+  let computed = if obj.contains("computed") {
+    Some(lower_optional_bool(obj, "computed", dim_ptr))
+  } else {
+    None
+  }
   let projectable = lower_optional_bool(obj, "projectable", dim_ptr)
 
   let operators : @model.Fact[@model.TokenSet] = match obj.get("ops") {
@@ -1062,6 +1067,7 @@ fn lower_dimension(
       projectable~,
       operators~,
       utc_bucket~,
+      computed?,
     ),
   )
 }

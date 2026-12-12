@@ -14,7 +14,7 @@ function field(owner, id) {
     at: [path],
     persistent_id: known(null, path),
     physical_column: known(id, path),
-    logical_type: known("string", path),
+    logical_type: known(id === "time" ? "ontology/scalars::DateTimeUtc" : "string", path),
     storage_type: known(null, path),
     nullable: known(false, path),
     unit: known(null, path),
@@ -30,12 +30,13 @@ function dimension(id, source, grouping, operators) {
     persistent_id: known(null, path),
     symbol: known(id, path),
     source_field: known(["field", "node", source], path),
-    output_type: known("string", path),
+    output_type: known(source === "time" ? "Text" : "string", path),
     groupable: known(grouping, `${path}/groupable`),
     filterable: known(true, path),
     projectable: known(true, path),
     operators: known(operators, `${path}/operators`),
     utc_bucket: known(null, path),
+    computed: known(false, path),
   };
 }
 
@@ -96,7 +97,7 @@ function goodModel() {
       dataset("node", ["id", "vendor", "time"], [
         dimension("manufacturer", "vendor", true, ["eq"]),
         dimension("sample_time", "time", false, ["eq", "gte"]),
-      ], { profile: "conformance", raw: "time" }),
+      ], { profile: "telora/ontology-knowledge-javascript-v1", raw: "time" }),
     ], "/datasets"),
     relations: complete([edge("a"), edge("z")], "/relations"),
     links: complete([], "/links"),
@@ -178,6 +179,29 @@ test("removing vendor grouping fails the vendor rule for its bound dimension", (
   assert.deepEqual(vendor.expected, { dimension: "manufacturer", groupable: true });
   assert.deepEqual(vendor.observed, { status: "present", groupable: false });
   assertEvidence(vendor, "/dimensions/node/manufacturer/groupable");
+});
+
+test("clock identity and raw temporal evidence precede operator checks", () => {
+  for (const [property, value, verdict, status] of [
+    ["source_field", ["field", "node", "vendor"], "fail", "clock_source_mismatch"],
+    ["utc_bucket", "Day", "fail", "bucketed_clock"],
+    ["computed", true, "fail", "computed_clock"],
+    ["output_type", "Integer", "fail", "clock_type_mismatch"],
+    ["filterable", false, "fail", "clock_not_filterable"],
+    ["source_field", undefined, "unknown", "source_unobserved"],
+    ["computed", undefined, "unknown", "computed_unobserved"],
+  ]) {
+    const model = goodModel();
+    const dim = model.datasets.items[1].dimensions.items[1];
+    if (value !== undefined) dim[property].value = value;
+    else if (property === "computed") delete dim.computed;
+    else dim[property] = { state: "unavailable", reason: "redacted", at: ["/source"] };
+    const [finding] = verify(model, [["clock", verdict]]);
+    assert.equal(finding.observed.status, status);
+  }
+  const model = goodModel();
+  model.datasets.items[1].fields.items[2].logical_type.value = "Integer";
+  assert.equal(verify(model, [["clock", "fail"]])[0].observed.status, "clock_type_mismatch");
 });
 
 test("dropping an operator fails the clock rule for its bound dimension", () => {

@@ -59,6 +59,18 @@ function lint(args, status) {
   return result;
 }
 
+test("empty rules and lossy versions are contract errors", async () => {
+  for (const [text, path] of [
+    [JSON.stringify({ ...contract, rules: [] }), "/rules"],
+    [JSON.stringify(contract).replace('"version":1', '"version":1.0000000000000001'), "/version"],
+  ]) {
+    await writeFile(join(cwd, "invalid.json"), text);
+    const result = lint(["pass.wasm", "--contract", "invalid.json", "--json"], 2);
+    assert.equal(result.stdout, "");
+    assert.ok(result.stderr.includes(path), result.stderr);
+  }
+});
+
 for (const { verdict, groupable, status, coverage } of cases) {
   test(`reports a required ${verdict} with exit status ${status}`, () => {
     const args = [verdict + ".wasm", "--contract", contractFile];

@@ -63,11 +63,11 @@ priv suberror ContractError {
 }
 
 ///|
-fn reject_contract(
+fn[T] reject_contract(
   path : @model.JsonPointer,
   message : String,
   code~ : String = "invalid_contract",
-) -> Unit raise ContractError {
+) -> T raise ContractError {
   raise Rejected({ code, path, message, })
 }
 
@@ -386,7 +386,15 @@ fn read_contract(value : Json) -> Contract raise ContractError {
       "unsupported contract format",
     )
   }
-  if !(object.get("version") is Some(Number(1.0, ..))) {
+  let version_at = @diagnostic.pointer_child(root, "version")
+  guard object.get("version") is Some(Number(version, repr~)) else {
+    reject_contract(version_at, "expected numeric contract version")
+  }
+  @model.validate_lossless_number(version, repr?) catch {
+    _ =>
+      reject_contract(version_at, "lossy contract version", code="lossy_number")
+  }
+  if version != 1.0 {
     reject_contract(
       @diagnostic.pointer_child(root, "version"),
       "unsupported contract version",
@@ -422,13 +430,20 @@ fn read_contract(value : Json) -> Contract raise ContractError {
     }
     rules.push(rule)
   }
+  if rules.is_empty() {
+    reject_contract(rules_at, "at least one rule is required")
+  }
   rules.sort_by(fn(a, b) { @model.compare_utf8(a.id, b.id) })
   { roles, rules: ReadOnlyArray::from_array(rules), }
 }
 
 ///|
 pub fn parse_contract(text : String) -> ContractOutcome {
-  let json = @json.parse(text, reject_duplicate_keys=true) catch {
+  let json = @json.parse(
+    text,
+    reject_duplicate_keys=true,
+    preserve_number_repr=true,
+  ) catch {
     err =>
       return Invalid(
         ReadOnlyArray::from_array([

@@ -1,0 +1,192 @@
+{
+  "sha256": "1ff8caadd2738062e0307e336cb16e7872f807c6e8b279d68adaf18eb29c2528",
+  "contractSha256": "51fb540ba7636e84f5d818180c614cebe06ac46a0446ba66e96e945c9d7fd3e9",
+  "preWaiver": true,
+  "findings": [
+    {
+      "rule": "MANUFACTURER_NOT_GROUPABLE",
+      "subject": [
+        "dataset",
+        "network_device"
+      ],
+      "verdict": "pass"
+    },
+    {
+      "rule": "MANUFACTURER_NOT_GROUPABLE",
+      "subject": [
+        "dataset",
+        "pon_device"
+      ],
+      "verdict": "fail"
+    },
+    {
+      "rule": "MANUFACTURER_NOT_GROUPABLE",
+      "subject": [
+        "dataset",
+        "pon_olt_role"
+      ],
+      "verdict": "fail"
+    },
+    {
+      "rule": "MANUFACTURER_NOT_GROUPABLE",
+      "subject": [
+        "dataset",
+        "pon_onu_role"
+      ],
+      "verdict": "fail"
+    },
+    {
+      "rule": "MANUFACTURER_NOT_GROUPABLE",
+      "subject": [
+        "dataset",
+        "server_device"
+      ],
+      "verdict": "pass"
+    },
+    {
+      "rule": "MANUFACTURER_NOT_GROUPABLE",
+      "subject": [
+        "dataset",
+        "source_EntTerminalElement"
+      ],
+      "verdict": "fail"
+    },
+    {
+      "rule": "MANUFACTURER_NOT_GROUPABLE",
+      "subject": [
+        "dataset",
+        "source_FCSwitchDevice"
+      ],
+      "verdict": "fail"
+    },
+    {
+      "rule": "MANUFACTURER_NOT_GROUPABLE",
+      "subject": [
+        "dataset",
+        "storage_device"
+      ],
+      "verdict": "pass"
+    },
+    {
+      "rule": "KPI_TIME_FILTER_OPS",
+      "subject": [
+        "dataset",
+        "interface_kpi"
+      ],
+      "verdict": "fail"
+    },
+    {
+      "rule": "KPI_TIME_FILTER_OPS",
+      "subject": [
+        "dataset",
+        "server_kpi"
+      ],
+      "verdict": "fail"
+    },
+    {
+      "rule": "KPI_TIME_FILTER_OPS",
+      "subject": [
+        "dataset",
+        "onu_kpi"
+      ],
+      "verdict": "fail"
+    },
+    {
+      "rule": "KPI_TIME_FILTER_OPS",
+      "subject": [
+        "dataset",
+        "pon_port_kpi"
+      ],
+      "verdict": "fail"
+    },
+    {
+      "rule": "KPI_TIME_FILTER_OPS",
+      "subject": [
+        "dataset",
+        "ap_radio_ssid_kpi"
+      ],
+      "verdict": "fail"
+    },
+    {
+      "rule": "KPI_TIME_FILTER_OPS",
+      "subject": [
+        "dataset",
+        "device_kpi"
+      ],
+      "verdict": "fail"
+    },
+    {
+      "rule": "KPI_TIME_FILTER_OPS",
+      "subject": [
+        "dataset",
+        "current_alarm"
+      ],
+      "verdict": "pass"
+    },
+    {
+      "rule": "KPI_TIME_FILTER_OPS",
+      "subject": [
+        "dataset",
+        "source_NetworkAPKPI"
+      ],
+      "verdict": "pass"
+    },
+    {
+      "rule": "KPI_TIME_FILTER_OPS",
+      "subject": [
+        "dataset",
+        "source_NetworkApRadioKPI"
+      ],
+      "verdict": "pass"
+    },
+    {
+      "rule": "KPI_TIME_FILTER_OPS",
+      "subject": [
+        "dataset",
+        "source_NetworkDeviceBoardKPI"
+      ],
+      "verdict": "pass"
+    },
+    {
+      "rule": "KPI_TIME_FILTER_OPS",
+      "subject": [
+        "dataset",
+        "source_NetworkDeviceOnlineKPI"
+      ],
+      "verdict": "pass"
+    },
+    {
+      "rule": "KPI_TIME_FILTER_OPS",
+      "subject": [
+        "dataset",
+        "source_PonDeviceEthernetPortKPI"
+      ],
+      "verdict": "pass"
+    },
+    {
+      "rule": "KPI_TIME_FILTER_OPS",
+      "subject": [
+        "dataset",
+        "source_PonDeviceKPI"
+      ],
+      "verdict": "pass"
+    },
+    {
+      "rule": "KPI_TIME_FILTER_OPS",
+      "subject": [
+        "dataset",
+        "source_StorageDeviceKPI"
+      ],
+      "verdict": "pass"
+    },
+    {
+      "rule": "KPI_TIME_FILTER_OPS",
+      "subject": [
+        "dataset",
+        "source_StorageHardDriveKPI"
+      ],
+      "verdict": "pass"
+    }
+  ],
+  "auditor": "hh9527/lab-ontology@8249a20"
+}

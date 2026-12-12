@@ -488,6 +488,10 @@ fn write_dimension(buf : StringBuilder, dim : @model.Dimension) -> Unit {
   write_fact(buf, dim.operators, write_token_set)
   write_key(buf, "utc_bucket", false)
   write_fact(buf, dim.utc_bucket, (b, v) => write_nullable(b, v, write_str))
+  if dim.computed is Some(computed) {
+    write_key(buf, "computed", false)
+    write_fact(buf, computed, write_bool)
+  }
   buf.write_char('}')
 }
 

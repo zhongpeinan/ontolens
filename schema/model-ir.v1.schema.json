@@ -531,7 +531,8 @@
         "filterable": { "$ref": "#/$defs/FactBase" },
         "projectable": { "$ref": "#/$defs/FactBase" },
         "operators": { "$ref": "#/$defs/FactBase" },
-        "utc_bucket": { "$ref": "#/$defs/FactBase" }
+        "utc_bucket": { "$ref": "#/$defs/FactBase" },
+        "computed": { "$ref": "#/$defs/FactBase" }
       }
     },
     "Measure": {

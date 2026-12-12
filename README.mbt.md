@@ -74,15 +74,27 @@ artifact and contract bytes, `preWaiver: true`, and a nonempty `findings`
 array of overlapping checks with `rule`, typed `subject` and `verdict`.
 
 ```sh
-node conformance/reconcile.mjs "$ONTOLENS_IC_WASM" examples/ic.contract.json reference.json
+node conformance/reconcile.mjs "$ONTOLENS_IC_WASM" examples/ic-193.contract.json conformance/ic-193.reference.json
 ```
 
 Exit 1 indicates a discrepancy. Missing or incompatible references block
 comparison with exit 2. On the reference IC digest recorded below, port
 coverage passed, port parity remained unknown under partial coverage,
 the KPI clock and network device vendor passed, and the FC switch vendor
-failed because groupability was explicitly false. No same-digest,
-same-contract pre-waiver report was available for this run.
+failed because groupability was explicitly false.
+
+The separate #193 comparison uses all six comparison operators. The reference
+was collected using lab-ontology `8249a20` with `checkModelConsistency` on
+`normalizeModelFromWasm(bytes)` without an exceptions ledger. To identify
+eligible subjects including passes, a separate copy with groupability false
+and empty operator lists exposed the auditor's scope. Only the original
+unmodified input supplied verdicts. Match manufacturer dimensions and raw
+time dimensions sourced from the declared clock. Six secondary event times
+on `current_alarm` fall outside that scope. The auditor requires exact
+operator equality while OntoLens checks inclusion. No additional operators
+affected this comparison. All 8 vendor and 15 clock findings agreed,
+including 5 vendor and 6 clock failures. The reference carries the digest
+of the mapped OntoLens contract and the shared artifact digest.
 
 ## Development workflow
 

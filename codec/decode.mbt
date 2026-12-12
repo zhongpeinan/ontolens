@@ -917,6 +917,17 @@ fn decode_dimension(
   let groupable = decode_fact(grp_j, grp_p, expect_bool)
   let (flt_j, flt_p) = require_field(obj, "filterable", path)
   let filterable = decode_fact(flt_j, flt_p, expect_bool)
+  let computed = match obj.get("computed") {
+    Some(value) =>
+      Some(
+        decode_fact(
+          value,
+          @diagnostic.pointer_child(path, "computed"),
+          expect_bool,
+        ),
+      )
+    None => None
+  }
   let (prj_j, prj_p) = require_field(obj, "projectable", path)
   let projectable = decode_fact(prj_j, prj_p, expect_bool)
   let (ops_j, ops_p) = require_field(obj, "operators", path)
@@ -937,6 +948,7 @@ fn decode_dimension(
     projectable~,
     operators~,
     utc_bucket~,
+    computed?,
   )
 }
 

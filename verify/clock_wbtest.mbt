@@ -4,20 +4,43 @@ fn clock_fixture_evaluate(
   operators : Json,
   with_binding~ : Bool = true,
 ) -> Finding raise {
+  let dimension = verify_fixture_dimension(
+    "kpi",
+    "ts",
+    verify_fixture_fact(false, "/dimensions/ts/groupable"),
+    operators~,
+  )
+  guard dimension is Object(dim) else { fail("expected dimension") }
+  dim["source_field"] = verify_fixture_fact(
+    ["field", "kpi", "ts"],
+    "/dimensions/ts/source",
+  )
+  dim["output_type"] = verify_fixture_fact("Text", "/dimensions/ts/output")
+  dim["computed"] = verify_fixture_fact(false, "/dimensions/ts/computed")
+  dim["filterable"] = verify_fixture_fact(true, "/dimensions/ts/filterable")
   let dataset = verify_fixture_dataset(
     "kpi",
     clock~,
-    dimensions=verify_fixture_listing(
-      [
-        verify_fixture_dimension(
-          "kpi",
-          "ts",
-          verify_fixture_fact(false, "/dimensions/ts/groupable"),
-          operators~,
-        ),
-      ],
-      "/dimensions",
-    ),
+    dimensions=verify_fixture_listing([dimension], "/dimensions"),
+  )
+  guard dataset is Object(ds) else { fail("expected dataset") }
+  let path = "/fields/ts"
+  let none = verify_fixture_fact(Json::null(), path)
+  ds["fields"] = verify_fixture_listing(
+    [
+      {
+        "id": ["field", "kpi", "ts"],
+        "at": [path],
+        "persistent_id": none,
+        "physical_column": none,
+        "logical_type": verify_fixture_fact("DateTimeUtc", path),
+        "storage_type": verify_fixture_fact("String", path),
+        "nullable": verify_fixture_fact(false, path),
+        "unit": none,
+        "declared_roles": verify_fixture_fact([], path),
+      },
+    ],
+    "/fields",
   )
   let bindings : Array[Json] = if with_binding {
     [{ "dataset": "kpi", "clock_dimension": "ts" }]
@@ -48,7 +71,7 @@ fn clock_fixture_evaluate(
 ///|
 test "KPI clock compares against contract operators and reports the missing token" {
   let clock = verify_fixture_fact(
-    { "profile": "fixture/clock", "raw": "ts" },
+    { "profile": "telora/ontology-knowledge-javascript-v1", "raw": "ts" },
     "/datasets/kpi/clock",
   )
   let actual = verify_fixture_fact(["eq", "ge", "lt"], "/dimensions/ts/ops")
@@ -79,7 +102,7 @@ test "KPI clock compares against contract operators and reports the missing toke
 ///|
 test "KPI clock preserves distinct missing declaration, missing operators and deleted binding" {
   let known = verify_fixture_fact(
-    { "profile": "fixture/clock", "raw": "ts" },
+    { "profile": "telora/ontology-knowledge-javascript-v1", "raw": "ts" },
     "/datasets/kpi/clock",
   )
   let clock_unavailable = verify_fixture_unknown("/datasets/kpi/clock")

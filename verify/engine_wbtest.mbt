@@ -1,4 +1,22 @@
 ///|
+test "contract rejects empty rules and lossy version literals" {
+  let text =
+    #|{"format":"ontolens.contract","version":1,"roles":[],"rules":[]}
+  guard parse_contract(text) is Invalid(errors) else {
+    fail("accepted empty rules")
+  }
+  assert_eq(errors[0].path.raw, "/rules")
+  for raw in ["1.0000000000000001", "10000000000000001e-16"] {
+    guard parse_contract(text.replace(old=":1,", new=":" + raw + ","))
+      is Invalid(errors) else {
+      fail("accepted lossy version")
+    }
+    assert_eq(errors[0].code, "lossy_number")
+    assert_eq(errors[0].path.raw, "/version")
+  }
+}
+
+///|
 test "quantifiers preserve decisive evidence in a partial inventory" {
   let pointer = @model.JsonPointer::parse("/a")
   let evidence = ReadOnlyArray::from_array([evidence_contract(pointer)])

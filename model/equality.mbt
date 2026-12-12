@@ -138,7 +138,12 @@ pub fn Dimension::same_observation(self : Dimension, other : Dimension) -> Bool 
   self.filterable.same_observation(other.filterable) &&
   self.projectable.same_observation(other.projectable) &&
   self.operators.same_observation(other.operators) &&
-  self.utc_bucket.same_observation(other.utc_bucket)
+  self.utc_bucket.same_observation(other.utc_bucket) &&
+  (match (self.computed, other.computed) {
+    (Some(a), Some(b)) => a.same_observation(b)
+    (None, None) => true
+    _ => false
+  })
 }
 
 ///|

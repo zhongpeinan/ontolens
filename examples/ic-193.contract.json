@@ -1,0 +1,155 @@
+{
+  "format": "ontolens.contract",
+  "version": 1,
+  "roles": [
+    {
+      "id": "vendor_groupable",
+      "required_subjects": [
+        "network_device",
+        "pon_device",
+        "pon_olt_role",
+        "pon_onu_role",
+        "server_device",
+        "source_EntTerminalElement",
+        "source_FCSwitchDevice",
+        "storage_device"
+      ],
+      "bindings": [
+        {
+          "dataset": "network_device",
+          "vendor_dimension": "device_manufacturer"
+        },
+        {
+          "dataset": "pon_device",
+          "vendor_dimension": "manufacturer"
+        },
+        {
+          "dataset": "pon_olt_role",
+          "vendor_dimension": "manufacturer"
+        },
+        {
+          "dataset": "pon_onu_role",
+          "vendor_dimension": "manufacturer"
+        },
+        {
+          "dataset": "server_device",
+          "vendor_dimension": "server_manufacturer"
+        },
+        {
+          "dataset": "source_EntTerminalElement",
+          "vendor_dimension": "vendor"
+        },
+        {
+          "dataset": "source_FCSwitchDevice",
+          "vendor_dimension": "manufacturer"
+        },
+        {
+          "dataset": "storage_device",
+          "vendor_dimension": "manufacturer"
+        }
+      ]
+    },
+    {
+      "id": "kpi_clock",
+      "required_subjects": [
+        "interface_kpi",
+        "server_kpi",
+        "onu_kpi",
+        "pon_port_kpi",
+        "ap_radio_ssid_kpi",
+        "device_kpi",
+        "current_alarm",
+        "source_NetworkAPKPI",
+        "source_NetworkApRadioKPI",
+        "source_NetworkDeviceBoardKPI",
+        "source_NetworkDeviceOnlineKPI",
+        "source_PonDeviceEthernetPortKPI",
+        "source_PonDeviceKPI",
+        "source_StorageDeviceKPI",
+        "source_StorageHardDriveKPI"
+      ],
+      "bindings": [
+        {
+          "dataset": "interface_kpi",
+          "clock_dimension": "interface_kpi_ts_raw"
+        },
+        {
+          "dataset": "server_kpi",
+          "clock_dimension": "server_kpi_ts_raw"
+        },
+        {
+          "dataset": "onu_kpi",
+          "clock_dimension": "onu_kpi_ts"
+        },
+        {
+          "dataset": "pon_port_kpi",
+          "clock_dimension": "pon_port_kpi_ts"
+        },
+        {
+          "dataset": "ap_radio_ssid_kpi",
+          "clock_dimension": "ap_ssid_sample_time"
+        },
+        {
+          "dataset": "device_kpi",
+          "clock_dimension": "device_kpi_ts_raw"
+        },
+        {
+          "dataset": "current_alarm",
+          "clock_dimension": "alarm_occur_utc_raw"
+        },
+        {
+          "dataset": "source_NetworkAPKPI",
+          "clock_dimension": "ts"
+        },
+        {
+          "dataset": "source_NetworkApRadioKPI",
+          "clock_dimension": "ts"
+        },
+        {
+          "dataset": "source_NetworkDeviceBoardKPI",
+          "clock_dimension": "ts"
+        },
+        {
+          "dataset": "source_NetworkDeviceOnlineKPI",
+          "clock_dimension": "ts"
+        },
+        {
+          "dataset": "source_PonDeviceEthernetPortKPI",
+          "clock_dimension": "ts"
+        },
+        {
+          "dataset": "source_PonDeviceKPI",
+          "clock_dimension": "ts"
+        },
+        {
+          "dataset": "source_StorageDeviceKPI",
+          "clock_dimension": "ts"
+        },
+        {
+          "dataset": "source_StorageHardDriveKPI",
+          "clock_dimension": "ts"
+        }
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "MANUFACTURER_NOT_GROUPABLE",
+      "kind": "vendor_groupable",
+      "role": "vendor_groupable"
+    },
+    {
+      "id": "KPI_TIME_FILTER_OPS",
+      "kind": "kpi_clock",
+      "role": "kpi_clock",
+      "required_operators": [
+        "Eq",
+        "Ge",
+        "Gt",
+        "Le",
+        "Lt",
+        "Ne"
+      ]
+    }
+  ]
+}
