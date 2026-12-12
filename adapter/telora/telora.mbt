@@ -1632,7 +1632,8 @@ fn adapt_parsed_json(
   // Validate build info version == 1
   let (ver_json, ver_ptr) = require_field(root_obj, "version", root_ptr)
   match ver_json {
-    Number(n, ..) =>
+    Number(n, repr~) => {
+      lift_model(() => @model.validate_lossless_number(n, repr?), path=ver_ptr)
       if n != supported_build_info_version.to_double() || n != n.floor() {
         raise fail_adapt(
           code="unsupported_build_info_version",
@@ -1640,6 +1641,7 @@ fn adapt_parsed_json(
           message="unsupported telora.build.information version",
         )
       }
+    }
     _ =>
       raise fail_adapt(
         code="unsupported_build_info_version",

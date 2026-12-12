@@ -407,7 +407,11 @@ test "adapter enforces same lossless numeric precision rules as codec" {
     "]}}}}"
   }
 
-  for big in ["9007199254740992", "9007199254740993", "1e-400"] {
+  for
+    big in [
+      "9007199254740992", "9007199254740993", "9007199254740993.0", "-9007199254740993e0",
+      "1.0000000000000001", "1e-400",
+    ] {
     let res = @telora.adapt_telora_str(make_guard_doc(big), sha256=fixture_sha)
     assert_false(res.is_ok())
     assert_eq(res.diagnostics()[0].stage, @diagnostic.Stage::Adapt)
@@ -419,7 +423,7 @@ test "adapter enforces same lossless numeric precision rules as codec" {
   }
 
   let res_wrapped = @telora.adapt_telora_str(
-    make_guard_doc("{\"Number\":9007199254740993}"),
+    make_guard_doc("{\"Number\":9007199254740993e0}"),
     sha256=fixture_sha,
   )
   assert_eq(res_wrapped.diagnostics()[0].code, "lossy_number")
@@ -431,7 +435,7 @@ test "adapter enforces same lossless numeric precision rules as codec" {
   let lossy_sampling =
     #|{"version":1,"entries":{"ontology.knowledge":{"knowledge_contract":"ontology-knowledge-javascript-v1","data":{"instructions":[
     #|  ["dataset",{"id":"a","kind":"Entity","fields":[{"name":"id","type":"String","nullable":false}]}],
-    #|  ["capabilities",{"dimensions":[],"measures":[{"dataset":"a","id":"m1","anchor_field":"id","aggregate":"Count","sampling":{"limit":9007199254740993},"statistics":null}],"relations":[],"links":[]}]
+    #|  ["capabilities",{"dimensions":[],"measures":[{"dataset":"a","id":"m1","anchor_field":"id","aggregate":"Count","sampling":{"limit":1.0000000000000001},"statistics":null}],"relations":[],"links":[]}]
     #|]}}}}
   let res_sampling = @telora.adapt_telora_str(
     lossy_sampling,
@@ -442,4 +446,12 @@ test "adapter enforces same lossless numeric precision rules as codec" {
     res_sampling.diagnostics()[0].path.raw,
     "/entries/ontology.knowledge/data/instructions/1/1/measures/0/sampling/limit",
   )
+
+  let lossy_version = make_guard_doc("0.5").replace(
+    old="\"version\":1",
+    new="\"version\":1.0000000000000001",
+  )
+  let res_version = @telora.adapt_telora_str(lossy_version, sha256=fixture_sha)
+  assert_eq(res_version.diagnostics()[0].code, "lossy_number")
+  assert_eq(res_version.diagnostics()[0].path.raw, "/version")
 }

@@ -731,3 +731,38 @@ test "subject bindings distinguish field anchors and numeric constructors reject
     @model.LossyNumber(raw="1e400"),
   )
 }
+
+///|
+test "number constructors compare the source decimal with the stored Double" {
+  for
+    (value, raw) in [
+      (9007199254740992.0, "9007199254740993.0"),
+      (-9007199254740992.0, "-9007199254740993e0"),
+      (1.0, "1.0000000000000001"),
+      (-1.0, "-1.0000000000000001"),
+      (1.0, "2"),
+      (1.0, "01"),
+    ] {
+    expect_model_error(
+      () => ignore(@model.JsonValue::number(value, repr=raw)),
+      @model.LossyNumber(raw~),
+    )
+    expect_model_error(
+      () => ignore(@model.TypedLiteral::number(value, repr=raw)),
+      @model.LossyNumber(raw~),
+    )
+  }
+
+  assert_eq(
+    @model.JsonValue::number(9007199254740991.0, repr="9.007199254740991E+15"),
+    @model.JsonValue::number(9007199254740991.0),
+  )
+  assert_eq(
+    @model.TypedLiteral::number(-0.5, repr="-50.000E-02"),
+    @model.TypedLiteral::number(-0.5),
+  )
+  assert_eq(
+    @model.TypedLiteral::number(1.0, repr="1e0"),
+    @model.TypedLiteral::number(1.0),
+  )
+}

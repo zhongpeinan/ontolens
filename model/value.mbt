@@ -40,91 +40,109 @@ pub fn JsonValue::boolean(value : Bool) -> JsonValue {
 }
 
 ///|
-fn is_pure_integer_repr(repr : String) -> Bool {
-  if repr.is_empty() {
-    return false
+fn decimal_digits_end(text : String, start : Int32) -> Int32 {
+  let mut end = start
+  while end < text.length() && text[end] >= '0' && text[end] <= '9' {
+    end += 1
   }
-  let mut idx = 0
-  for c in repr {
-    if idx == 0 && c == '-' {
-      if repr.length() == 1 {
-        return false
-      }
-    } else if c < '0' || c > '9' {
-      return false
-    }
-    idx = idx + 1
-  }
-  true
+  end
 }
 
 ///|
-fn exceeds_safe_double_int(repr : String) -> Bool {
-  if !is_pure_integer_repr(repr) {
-    return false
+// The normalized decimal is (sign, significant digits, base-10 exponent).
+// Ignoring zero padding lets equivalent decimal and exponent spellings match.
+fn normalize_decimal(text : String) -> (Bool, String, Int64)? {
+  let negative = text.has_prefix("-")
+  let whole_start = if negative { 1 } else { 0 }
+  let whole_end = decimal_digits_end(text, whole_start)
+  if whole_start == whole_end ||
+    (whole_end - whole_start > 1 && text[whole_start] == '0') {
+    return None
   }
-  let buf = StringBuilder()
-  let mut started = false
-  let mut first = true
-  for c in repr {
-    if first && c == '-' {
-      first = false
-      continue
+
+  let mut cursor = whole_end
+  let fraction_start = if cursor < text.length() && text[cursor] == '.' {
+    cursor += 1
+    cursor
+  } else {
+    whole_end
+  }
+  let fraction_end = decimal_digits_end(text, fraction_start)
+  if fraction_start > whole_end && fraction_start == fraction_end {
+    return None
+  }
+  cursor = fraction_end
+
+  let mut exponent = 0L
+  if cursor < text.length() && (text[cursor] == 'e' || text[cursor] == 'E') {
+    cursor += 1
+    let exponent_negative = cursor < text.length() && text[cursor] == '-'
+    if cursor < text.length() && (text[cursor] == '+' || exponent_negative) {
+      cursor += 1
     }
-    first = false
-    if !started && c == '0' {
-      continue
+    let end = decimal_digits_end(text, cursor)
+    if end == cursor {
+      return None
     }
-    started = true
-    buf.write_char(c)
+    // Beyond this bound the exponent cannot be offset by mantissa digits
+    // enough to equal the decimal representation of any finite Double.
+    let bound = text.length().to_int64() + 400L
+    for i in cursor..<end {
+      exponent = (exponent * 10L + (text[i].to_int() - '0'.to_int()).to_int64()).min(
+        bound,
+      )
+    }
+    if exponent_negative {
+      exponent = -exponent
+    }
+    cursor = end
   }
-  let digits = buf.to_string()
-  if digits.length() > 16 {
-    return true
+  if cursor != text.length() {
+    return None
   }
-  if digits.length() == 16 && digits > "9007199254740991" {
-    return true
+
+  let mantissa = text[whole_start:whole_end].to_owned() +
+    text[fraction_start:fraction_end].to_owned()
+  let mut first = 0
+  while first < mantissa.length() && mantissa[first] == '0' {
+    first += 1
   }
-  false
+  if first == mantissa.length() {
+    return Some((false, "0", 0L))
+  }
+  let mut end = mantissa.length()
+  while mantissa[end - 1] == '0' {
+    end -= 1
+  }
+  Some(
+    (
+      negative,
+      mantissa[first:end].to_owned(),
+      exponent -
+      (fraction_end - fraction_start).to_int64() +
+      (mantissa.length() - end).to_int64(),
+    ),
+  )
 }
 
 ///|
-fn has_nonzero_mantissa(repr : String) -> Bool {
-  for c in repr {
-    if c == 'e' || c == 'E' {
-      return false
-    }
-    if c >= '1' && c <= '9' {
-      return true
-    }
-  }
-  false
-}
-
-///|
-/// Validates that a JSON number is finite and lossless within IEEE-754 double
-/// precision (rejecting overflow to infinity, underflow to zero, and integer
-/// literals whose magnitude exceeds `2^53 - 1 = 9007199254740991`).
+/// Validates that a JSON number is finite, within the safe integer magnitude,
+/// and, when source text is given, equivalent to the Double's shortest
+/// round-trip decimal. Equivalent decimal spellings may share a Double.
 pub fn validate_lossless_number(
   value : Double,
   repr? : String,
 ) -> Unit raise ModelError {
   if value.is_nan() || value.is_inf() {
-    let raw = match repr {
-      Some(r) => r
-      None => "non_finite"
-    }
-    raise LossyNumber(raw~)
+    raise LossyNumber(raw=repr.unwrap_or("non_finite"))
   }
-  match repr {
-    None => ()
-    Some(r) => {
-      if value == 0.0 && has_nonzero_mantissa(r) {
-        raise LossyNumber(raw=r)
-      }
-      if exceeds_safe_double_int(r) {
-        raise LossyNumber(raw=r)
-      }
+  if value.abs() > 9007199254740991.0 {
+    raise LossyNumber(raw=repr.unwrap_or(value.to_string()))
+  }
+  if repr is Some(raw) {
+    guard normalize_decimal(raw) is Some(decimal) &&
+      normalize_decimal(value.to_string()) == Some(decimal) else {
+      raise LossyNumber(raw~)
     }
   }
 }

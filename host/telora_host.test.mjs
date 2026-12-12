@@ -189,6 +189,55 @@ test("extracts and adapts valid synthetic Wasm without instantiating module", as
   }
 });
 
+test("rejects numeric rounding before parsing the public snapshot", async () => {
+  const guardPath = "/entries/ontology.knowledge/data/instructions/2/1/relations/0/guard/input";
+  const adaptInput = (raw) => adaptTeloraWasm(buildTestWasm([{
+    name: TELORA_SECTION_NAME,
+    payload: SYNTHETIC_TELORA_JSON.replace('{"Text":"NetworkElement"}', raw),
+  }]));
+  const lossy = [
+    "9007199254740993", "9007199254740993.0", "9007199254740993e0",
+    "-9007199254740993", "-9007199254740993.0", "-9007199254740993e0",
+    "1.0000000000000001", "-1.0000000000000001",
+  ];
+  for (const raw of lossy) {
+    for (const [input, path] of [
+      ['{"Number":' + raw + '}', guardPath + "/Number"],
+      ['{"Opaque":{"a/b":[' + raw + ']}}', guardPath + "/Opaque/a~1b/0"],
+    ]) {
+      const result = await adaptInput(input);
+      assert.equal(result.ok, false, input);
+      assert.equal(result.diagnostics[0].stage, "adapt");
+      assert.equal(result.diagnostics[0].code, "lossy_number");
+      assert.equal(result.diagnostics[0].path, path);
+    }
+  }
+  for (const [raw, value] of [
+    ["9007199254740991", 9007199254740991],
+    ["-9007199254740991", -9007199254740991],
+    ["0.5", 0.5],
+    ["1e0", 1],
+  ]) {
+    const result = await adaptInput('{"Number":' + raw + '}');
+    assert.equal(result.ok, true, raw);
+    assert.deepEqual(result.snapshot.relations.items[0].guard.value.input, {
+      kind: "number", value,
+    });
+    const opaque = await adaptInput('{"Opaque":[' + raw + ']}');
+    assert.equal(opaque.ok, true, raw);
+    assert.deepEqual(opaque.snapshot.relations.items[0].guard.value.input.raw, {
+      Opaque: [value],
+    });
+  }
+  for (const value of ["9007199254740993", "9223372036854775807", "-9223372036854775808"]) {
+    const result = await adaptInput(JSON.stringify({ Int: value }));
+    assert.equal(result.ok, true, value);
+    assert.deepEqual(result.snapshot.relations.items[0].guard.value.input, {
+      kind: "int", value,
+    });
+  }
+});
+
 test("rejects corrupt wasm, missing section, duplicate section, oversized section, and invalid UTF-8", async () => {
   const corrupt = await adaptTeloraWasm(Uint8Array.from([0x00, 0x01, 0x02]));
   assert.equal(corrupt.ok, false);

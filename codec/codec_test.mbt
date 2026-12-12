@@ -288,14 +288,28 @@ test "decoder rejects invalid utf8, duplicate keys, unsupported versions/feature
     "\"guard\":{\"state\":\"known\",\"value\":null,\"at\":[\"/l\"]}" +
     "}],\"at\":[\"/links\"]}" +
     "}"
-  let res_lossy = @codec.decode_str(lossy_int)
-  assert_false(res_lossy.is_ok())
-  assert_eq(res_lossy.diagnostics()[0].stage, @diagnostic.Stage::Decode)
-  assert_eq(res_lossy.diagnostics()[0].code, "lossy_number")
-  assert_eq(
-    res_lossy.diagnostics()[0].path.raw,
-    "/links/items/0/direction/value/raw/big",
-  )
+  for
+    raw in [
+      "9007199254740993", "9007199254740993.0", "9007199254740993e0", "-9007199254740993",
+      "-9007199254740993.0", "-9007199254740993e0", "1.0000000000000001", "-1.0000000000000001",
+    ] {
+    let text = lossy_int.replace(old="9007199254740993", new=raw)
+    let res = @codec.decode_str(text)
+    assert_false(res.is_ok())
+    assert_eq(res.diagnostics()[0].stage, @diagnostic.Stage::Decode)
+    assert_eq(res.diagnostics()[0].code, "lossy_number")
+    assert_eq(
+      res.diagnostics()[0].path.raw,
+      "/links/items/0/direction/value/raw/big",
+    )
+  }
+  for raw in ["9007199254740991", "0.5", "-0.5", "1e0", "0.1"] {
+    let text = lossy_int.replace(old="9007199254740993", new=raw)
+    let res = @codec.decode_str(text)
+    assert_true(res.is_ok())
+    let encoded = @codec.encode_validated_str(res.value().unwrap())
+    assert_true(encoded.contains("\"big\":" + raw + "}"))
+  }
 
   // 7. Complete listing with reason is rejected
   let complete_with_reason = "{" +
@@ -395,10 +409,15 @@ test "decoder rejects invalid utf8, duplicate keys, unsupported versions/feature
     "\"relations\":{\"coverage\":\"complete\",\"items\":[],\"at\":[\"/relations\"]}," +
     "\"links\":{\"coverage\":\"complete\",\"items\":[{\"id\":[\"link\",\"l1\"],\"persistent_id\":{\"state\":\"known\",\"value\":null,\"at\":[\"/l\"]},\"at\":[\"/l\"],\"hub\":{\"state\":\"unavailable\",\"reason\":\"omitted\",\"at\":[\"/l\"]},\"participant\":{\"state\":\"unavailable\",\"reason\":\"omitted\",\"at\":[\"/l\"]},\"a_relation\":{\"state\":\"known\",\"value\":null,\"at\":[\"/l\"]},\"z_relation\":{\"state\":\"known\",\"value\":null,\"at\":[\"/l\"]},\"direction\":{\"state\":\"known\",\"value\":\"undirected\",\"at\":[\"/l\"]},\"guard\":{\"state\":\"known\",\"value\":{\"op\":\"comparison\",\"operand\":[\"field\",\"a\",\"x\"],\"operator\":\"eq\",\"input\":{\"kind\":\"number\",\"value\":1e-400}},\"at\":[\"/l\"]}}],\"at\":[\"/links\"]}" +
     "}"
-  assert_eq(
-    @codec.decode_str(bad_underflow).diagnostics()[0].code,
-    "lossy_number",
-  )
+  for raw in ["1e-400", "9007199254740993e0", "-1.0000000000000001"] {
+    let text = bad_underflow.replace(old="1e-400", new=raw)
+    let res = @codec.decode_str(text)
+    assert_eq(res.diagnostics()[0].code, "lossy_number")
+    assert_eq(
+      res.diagnostics()[0].path.raw,
+      "/links/items/0/guard/value/input/value",
+    )
+  }
 
   let empty_guard_any = "{" +
     "\"format\":\"ontolens/model-ir\"," +
