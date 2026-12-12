@@ -210,6 +210,12 @@ export async function adaptTeloraWasm(wasmBytes, options = {}) {
   );
 }
 
+export async function lintTeloraWasm(wasmBytes, contract, options = {}) {
+  return withTeloraSection(wasmBytes, options, (bridge, args) =>
+    bridge.lint_telora_to_json(...args, contract),
+  );
+}
+
 /** Queries the semantic index for the artifact's overview, entity, or relation. */
 export async function inspectTeloraWasm(wasmBytes, { kind, id = "" }, options = {}) {
   return withTeloraSection(wasmBytes, options, (bridge, args) =>

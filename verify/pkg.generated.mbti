@@ -1,0 +1,92 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhongpeinan/ontolens/verify"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+  "zhongpeinan/ontolens/index",
+  "zhongpeinan/ontolens/model",
+}
+
+// Values
+pub fn contract_diagnostics_json(ReadOnlyArray[ContractDiagnostic]) -> @json.Json
+
+pub fn evaluate(@index.SemanticIndex, Contract) -> ReadOnlyArray[Finding]
+
+pub fn existential(ArrayView[Probe], @model.Coverage, ArrayView[Evidence]) -> Evaluation
+
+pub fn exit_code(ReadOnlyArray[Finding]) -> Int32
+
+pub fn findings_json(ReadOnlyArray[Finding]) -> @json.Json
+
+pub fn parse_contract(String) -> ContractOutcome
+
+pub fn universal(ArrayView[Probe], @model.Coverage, ArrayView[Evidence]) -> Evaluation
+
+// Errors
+
+// Types and methods
+pub struct Contract {
+  // private fields
+}
+
+pub struct ContractDiagnostic {
+  code : String
+  path : @model.JsonPointer
+  message : String
+}
+
+pub(all) enum ContractOutcome {
+  Parsed(Contract)
+  Invalid(ReadOnlyArray[ContractDiagnostic])
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Evaluation {
+  verdict : Verdict
+  coverage : @model.Coverage
+  evidence : ReadOnlyArray[Evidence]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct Evidence {
+  source : EvidenceSource
+  path : @model.JsonPointer
+  reason : String?
+}
+
+#derive(Compare, Eq, @debug.Debug)
+pub(all) enum EvidenceSource {
+  Contract
+  Model
+}
+
+pub struct Finding {
+  rule : String
+  subject : @model.DatasetRef?
+  verdict : Verdict
+  required : Bool
+  expected : @json.Json
+  observed : @json.Json
+  coverage : @model.Coverage
+  evidence : ReadOnlyArray[Evidence]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Probe {
+  Witness(ReadOnlyArray[Evidence])
+  Counterexample(ReadOnlyArray[Evidence])
+  Unresolved(ReadOnlyArray[Evidence])
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Verdict {
+  Pass
+  Fail
+  Unknown
+  NotApplicable
+}
+
+// Type aliases
+
+// Traits

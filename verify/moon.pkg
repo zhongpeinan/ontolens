@@ -1,0 +1,11 @@
+import {
+  "moonbitlang/core/json",
+  "moonbitlang/core/debug",
+  "zhongpeinan/ontolens/diagnostic",
+  "zhongpeinan/ontolens/index",
+  "zhongpeinan/ontolens/model",
+}
+
+import {
+  "zhongpeinan/ontolens/codec",
+} for "wbtest"

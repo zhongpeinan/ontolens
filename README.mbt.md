@@ -49,6 +49,41 @@ digest. Diagnostics go to stderr. Errors produce no inspection object.
 | 3 | Absent: a complete inventory rules out the ID |
 | 4 | Unobserved: the inventory cannot establish absence |
 
+## Verify structure
+
+Build the JS bridge as above. The [example contract](examples/ic.contract.json)
+declares the participants, local dimension bindings and required operators.
+See [RFC 003](docs/rfc/003-semantic-contracts.md) for the evidence rules.
+
+```sh
+bin/ontolens lint model.wasm --contract examples/ic.contract.json
+bin/ontolens lint model.wasm --contract examples/ic.contract.json --json
+node --test host/lint.test.mjs
+node --test conformance/verify.test.mjs
+```
+
+The tests build small fixtures from text. CI runs them without private files.
+Lint exits 0 when no required check blocks, 1 for a required failure or
+unknown, and 2 for execution errors such as an invalid contract. JSON reports
+include source, blocking status and ordered findings. Diagnostics use stderr.
+
+For the opt-in [#193](https://github.com/hh9527/lab-ontology/issues/193)
+comparison, supply an independently exported pre-waiver report. Use
+`sha256` and `contractSha256` for the lowercase digests of the original
+artifact and contract bytes, `preWaiver: true`, and a nonempty `findings`
+array of overlapping checks with `rule`, typed `subject` and `verdict`.
+
+```sh
+node conformance/reconcile.mjs "$ONTOLENS_IC_WASM" examples/ic.contract.json reference.json
+```
+
+Exit 1 indicates a discrepancy. Missing or incompatible references block
+comparison with exit 2. On the reference IC digest recorded below, port
+coverage passed, port parity remained unknown under partial coverage,
+the KPI clock and network device vendor passed, and the FC switch vendor
+failed because groupability was explicitly false. No same-digest,
+same-contract pre-waiver report was available for this run.
+
 ## Development workflow
 
 From the repository root:
