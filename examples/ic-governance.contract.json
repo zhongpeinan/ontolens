@@ -1,0 +1,284 @@
+{
+  "format": "ontolens.contract",
+  "version": 1,
+  "roles": [
+    {
+      "id": "alarm_main_devices",
+      "required_subjects": [
+        "network_device",
+        "pon_device",
+        "server_device",
+        "source_EntCollaborationElement",
+        "source_FCSwitchDevice",
+        "storage_device"
+      ],
+      "bindings": [
+        {
+          "dataset": "network_device",
+          "primary_relation": "alarm_main_network_device"
+        },
+        {
+          "dataset": "pon_device",
+          "primary_relation": "alarm_main_pon_device"
+        },
+        {
+          "dataset": "server_device",
+          "primary_relation": "alarm_main_server_device"
+        },
+        {
+          "dataset": "source_EntCollaborationElement",
+          "primary_relation": "alarm_main_collaboration_device"
+        },
+        {
+          "dataset": "source_FCSwitchDevice",
+          "primary_relation": "alarm_main_fc_switch"
+        },
+        {
+          "dataset": "storage_device",
+          "primary_relation": "alarm_main_storage_device"
+        }
+      ]
+    },
+    {
+      "id": "kpi_datasets",
+      "required_subjects": [
+        "ap_radio_ssid_kpi",
+        "device_kpi",
+        "interface_kpi",
+        "onu_kpi",
+        "pon_port_kpi",
+        "server_kpi",
+        "source_NetworkAPKPI",
+        "source_NetworkApRadioKPI",
+        "source_NetworkDeviceBoardKPI",
+        "source_NetworkDeviceOnlineKPI",
+        "source_PonDeviceEthernetPortKPI",
+        "source_PonDeviceKPI",
+        "source_StorageDeviceKPI",
+        "source_StorageHardDriveKPI"
+      ],
+      "bindings": [
+        {
+          "dataset": "ap_radio_ssid_kpi",
+          "resource_field": "res_id",
+          "tenant_field": "tenant_id",
+          "tenant_dimension": "tenant_id",
+          "relations": [
+            "ap_ssid_kpi_of_device",
+            "source_EntNetworkElementView_NetworkApRadioSsidKPI"
+          ]
+        },
+        {
+          "dataset": "device_kpi",
+          "resource_field": "res_id",
+          "tenant_field": "tenant_id",
+          "tenant_dimension": "device_kpi_tenant_id",
+          "relations": [
+            "network_device_kpi_belongs_to_network_device"
+          ]
+        },
+        {
+          "dataset": "interface_kpi",
+          "resource_field": "res_id",
+          "tenant_field": "tenant_id",
+          "tenant_dimension": "tenant_id",
+          "relations": [
+            "interface_kpi_of_port"
+          ]
+        },
+        {
+          "dataset": "onu_kpi",
+          "resource_field": "res_id",
+          "tenant_field": "tenant_id",
+          "tenant_dimension": "tenant_id",
+          "relations": [
+            "onu_kpi_of_onu_role",
+            "onu_kpi_of_pon_device"
+          ]
+        },
+        {
+          "dataset": "pon_port_kpi",
+          "resource_field": "res_id",
+          "tenant_field": "tenant_id",
+          "tenant_dimension": "tenant_id",
+          "relations": [
+            "pon_port_kpi_of_device",
+            "pon_port_kpi_of_olt"
+          ]
+        },
+        {
+          "dataset": "server_kpi",
+          "resource_field": "res_id",
+          "tenant_field": "tenant_id",
+          "tenant_dimension": "tenant_id",
+          "relations": [
+            "server_kpi_of_server"
+          ]
+        },
+        {
+          "dataset": "source_NetworkAPKPI",
+          "resource_field": "raw_res_id",
+          "tenant_field": "raw_tenant_id",
+          "tenant_dimension": "tenant_id",
+          "relations": [
+            "source_EntNetworkElementView_NetworkAPKPI"
+          ]
+        },
+        {
+          "dataset": "source_NetworkApRadioKPI",
+          "resource_field": "raw_res_id",
+          "tenant_field": "raw_tenant_id",
+          "tenant_dimension": "tenant_id",
+          "relations": [
+            "source_EntNetworkElementView_NetworkApRadioKPI"
+          ]
+        },
+        {
+          "dataset": "source_NetworkDeviceBoardKPI",
+          "resource_field": "raw_res_id",
+          "tenant_field": "raw_tenant_id",
+          "tenant_dimension": "tenant_id",
+          "relations": [
+            "source_EnterpriseSlot_NetworkDeviceBoardKPI"
+          ]
+        },
+        {
+          "dataset": "source_NetworkDeviceOnlineKPI",
+          "resource_field": "raw_res_id",
+          "tenant_field": "raw_tenant_id",
+          "tenant_dimension": "tenant_id",
+          "relations": [
+            "source_EntNetworkElementView_DeviceOnlineKPI"
+          ]
+        },
+        {
+          "dataset": "source_PonDeviceEthernetPortKPI",
+          "resource_field": "raw_res_id",
+          "tenant_field": "raw_tenant_id",
+          "tenant_dimension": "tenant_id",
+          "relations": [
+            "source_EntPonElementAssociationPonDeviceEthernetPortKPI"
+          ]
+        },
+        {
+          "dataset": "source_PonDeviceKPI",
+          "resource_field": "raw_res_id",
+          "tenant_field": "raw_tenant_id",
+          "tenant_dimension": "tenant_id",
+          "relations": [
+            "source_EntPonElementAssociationPonDeviceKPI"
+          ]
+        },
+        {
+          "dataset": "source_StorageDeviceKPI",
+          "resource_field": "raw_res_id",
+          "tenant_field": "raw_tenant_id",
+          "tenant_dimension": "tenant_id",
+          "relations": [
+            "source_FCSwitchDevice_StorageDeviceKPI",
+            "source_HuaweiStorageDeviceAssociationStorageDeviceKPI"
+          ]
+        },
+        {
+          "dataset": "source_StorageHardDriveKPI",
+          "resource_field": "raw_res_id",
+          "tenant_field": "raw_tenant_id",
+          "tenant_dimension": "tenant_id",
+          "relations": [
+            "source_SYS_StorageDisk_StorageHardDriveKPI"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cpu_metrics",
+      "required_subjects": [
+        "device_kpi",
+        "onu_kpi",
+        "server_kpi",
+        "source_NetworkDeviceBoardKPI",
+        "source_PonDeviceKPI",
+        "source_StorageDeviceKPI"
+      ],
+      "bindings": [
+        {
+          "dataset": "device_kpi",
+          "sample_field": "cpu_usage"
+        },
+        {
+          "dataset": "onu_kpi",
+          "sample_field": "raw_cpu_usage"
+        },
+        {
+          "dataset": "server_kpi",
+          "sample_field": "cpu_usage"
+        },
+        {
+          "dataset": "source_NetworkDeviceBoardKPI",
+          "sample_field": "raw_cpu_usage"
+        },
+        {
+          "dataset": "source_PonDeviceKPI",
+          "sample_field": "raw_cpu_usage"
+        },
+        {
+          "dataset": "source_StorageDeviceKPI",
+          "sample_field": "cpu_usage"
+        }
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "alarm_primary_shape",
+      "kind": "primary_attribution_shape",
+      "role": "alarm_main_devices",
+      "source": "current_alarm",
+      "require_guard": true
+    },
+    {
+      "id": "alarm_target_grain",
+      "kind": "relation_target_grain",
+      "role": "alarm_main_devices",
+      "target_side": "subject"
+    },
+    {
+      "id": "kpi_host_target_grain",
+      "kind": "relation_target_grain",
+      "role": "kpi_datasets",
+      "target_side": "counterpart"
+    },
+    {
+      "id": "kpi_identity",
+      "kind": "kpi_identity",
+      "role": "kpi_datasets",
+      "forbid_tenant_in_grain": false
+    },
+    {
+      "id": "kpi_minimal_grain",
+      "kind": "kpi_identity",
+      "role": "kpi_datasets",
+      "required": false,
+      "forbid_tenant_in_grain": true
+    },
+    {
+      "id": "kpi_tenant_lineage",
+      "kind": "tenant_lineage",
+      "role": "kpi_datasets",
+      "tenant_dataset": "tenant",
+      "require_host_path": true,
+      "require_tenant_filterable": true
+    },
+    {
+      "id": "cpu_sample_statistics",
+      "kind": "sample_statistics",
+      "role": "cpu_metrics",
+      "required_primary": "Mean",
+      "required_summaries": [
+        "Latest",
+        "Max",
+        "Min"
+      ]
+    }
+  ]
+}

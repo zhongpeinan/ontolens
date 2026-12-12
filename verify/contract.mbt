@@ -7,11 +7,51 @@ priv struct AzSpec {
 }
 
 ///|
+priv struct PrimaryAttributionSpec {
+  source : @model.DatasetRef
+  require_guard : Bool
+}
+
+///|
+priv enum TargetSide {
+  Subject
+  Counterpart
+}
+
+///|
+priv struct RelationTargetGrainSpec {
+  target_side : TargetSide
+}
+
+///|
+priv struct KpiIdentitySpec {
+  forbid_tenant_in_grain : Bool
+}
+
+///|
+priv struct TenantLineageSpec {
+  tenant_dataset : @model.DatasetRef
+  require_host_path : Bool
+  require_tenant_filterable : Bool
+}
+
+///|
+priv struct SampleStatisticsSpec {
+  required_primary : String?
+  required_summaries : @model.TokenSet
+}
+
+///|
 priv enum RuleKind {
   AzCoverage(AzSpec)
   AzParity(AzSpec)
   VendorGroupable
   KpiClock(@model.TokenSet)
+  PrimaryAttributionShape(PrimaryAttributionSpec)
+  RelationTargetGrain(RelationTargetGrainSpec)
+  KpiIdentity(KpiIdentitySpec)
+  TenantLineage(TenantLineageSpec)
+  SampleStatistics(SampleStatisticsSpec)
 }
 
 ///|
@@ -28,6 +68,12 @@ priv struct Binding {
   at : @model.JsonPointer
   vendor_dimension : String?
   clock_dimension : String?
+  primary_relation : String?
+  relations : ReadOnlyArray[String]?
+  resource_field : String?
+  tenant_field : String?
+  tenant_dimension : String?
+  sample_field : String?
 }
 
 ///|
@@ -219,7 +265,10 @@ fn parse_role(
   for i, value in contract_array(object, path, "bindings", optional=true) {
     let at = @diagnostic.pointer_index(bindings_at, i)
     let object = contract_object(value, at)
-    check_keys(object, at, ["dataset", "vendor_dimension", "clock_dimension"])
+    check_keys(object, at, [
+      "dataset", "vendor_dimension", "clock_dimension", "primary_relation", "relations",
+      "resource_field", "tenant_field", "tenant_dimension", "sample_field",
+    ])
     let dataset_at = @diagnostic.pointer_child(at, "dataset")
     let dataset = contract_dataset(
       object.get("dataset").unwrap_or(Json::null()),
@@ -233,27 +282,25 @@ fn parse_role(
     if bindings.contains(dataset) {
       reject_contract(dataset_at, "duplicate dataset binding")
     }
-    let vendor_dimension = match object.get("vendor_dimension") {
-      Some(value) =>
-        Some(
-          contract_string(
-            value,
-            @diagnostic.pointer_child(at, "vendor_dimension"),
-          ),
-        )
-      None => None
+    let vendor_dimension = parse_optional_string(object, at, "vendor_dimension")
+    let clock_dimension = parse_optional_string(object, at, "clock_dimension")
+    let primary_relation = parse_optional_string(object, at, "primary_relation")
+    let relations = parse_optional_relations(object, at, "relations")
+    let resource_field = parse_optional_string(object, at, "resource_field")
+    let tenant_field = parse_optional_string(object, at, "tenant_field")
+    let tenant_dimension = parse_optional_string(object, at, "tenant_dimension")
+    let sample_field = parse_optional_string(object, at, "sample_field")
+    bindings[dataset] = {
+      at,
+      vendor_dimension,
+      clock_dimension,
+      primary_relation,
+      relations,
+      resource_field,
+      tenant_field,
+      tenant_dimension,
+      sample_field,
     }
-    let clock_dimension = match object.get("clock_dimension") {
-      Some(value) =>
-        Some(
-          contract_string(
-            value,
-            @diagnostic.pointer_child(at, "clock_dimension"),
-          ),
-        )
-      None => None
-    }
-    bindings[dataset] = { at, vendor_dimension, clock_dimension, }
   }
   (id, { at: path, required_subjects, exclusions, bindings, })
 }
@@ -295,14 +342,73 @@ fn parse_az(
 }
 
 ///|
-fn parse_operators(
+fn parse_optional_string(
   object : Map[String, Json],
   path : @model.JsonPointer,
+  key : String,
+) -> String? raise ContractError {
+  match object.get(key) {
+    Some(value) =>
+      Some(contract_string(value, @diagnostic.pointer_child(path, key)))
+    None => None
+  }
+}
+
+///|
+fn parse_optional_bool(
+  object : Map[String, Json],
+  path : @model.JsonPointer,
+  key : String,
+  default~ : Bool,
+) -> Bool raise ContractError {
+  match object.get(key) {
+    None => default
+    Some(True) => true
+    Some(False) => false
+    Some(_) =>
+      reject_contract(@diagnostic.pointer_child(path, key), "expected boolean")
+  }
+}
+
+///|
+fn parse_optional_relations(
+  object : Map[String, Json],
+  path : @model.JsonPointer,
+  key : String,
+) -> ReadOnlyArray[String]? raise ContractError {
+  match object.get(key) {
+    None => None
+    Some(_) => {
+      let arr_at = @diagnostic.pointer_child(path, key)
+      let raw = contract_array(object, path, key)
+      if raw.is_empty() {
+        reject_contract(arr_at, "expected a nonempty relation array")
+      }
+      let seen : Set[String] = Set([])
+      let rels = []
+      for i, value in raw {
+        let item_at = @diagnostic.pointer_index(arr_at, i)
+        let rel_id = contract_string(value, item_at)
+        if !seen.insert_and_check(rel_id) {
+          reject_contract(item_at, "duplicate relation identifier")
+        }
+        rels.push(rel_id)
+      }
+      Some(ReadOnlyArray::from_array(rels))
+    }
+  }
+}
+
+///|
+fn parse_token_set(
+  object : Map[String, Json],
+  path : @model.JsonPointer,
+  key : String,
 ) -> @model.TokenSet raise ContractError {
-  let at = @diagnostic.pointer_child(path, "required_operators")
-  let raw = contract_array(object, path, "required_operators")
+  let at = @diagnostic.pointer_child(path, key)
+  let raw = contract_array(object, path, key)
   if raw.is_empty() {
-    reject_contract(at, "expected a nonempty operator set")
+    reject_contract(at, "expected a nonempty token set")
   }
   let seen : Set[String] = Set([])
   let tokens = []
@@ -310,7 +416,7 @@ fn parse_operators(
     let token_at = @diagnostic.pointer_index(at, i)
     let token = contract_string(value, token_at)
     if !seen.insert_and_check(token) {
-      reject_contract(token_at, "duplicate operator identifier")
+      reject_contract(token_at, "duplicate token identifier")
     }
     tokens.push(token)
   }
@@ -319,8 +425,22 @@ fn parse_operators(
       raise Rejected({
         code: "invalid_contract",
         path: at,
-        message: "invalid operator set",
+        message: "invalid token set",
       })
+  }
+}
+
+///|
+fn parse_target_side(
+  object : Map[String, Json],
+  path : @model.JsonPointer,
+) -> TargetSide raise ContractError {
+  let side_at = @diagnostic.pointer_child(path, "target_side")
+  match contract_property(object, path, "target_side") {
+    "subject" => Subject
+    "counterpart" => Counterpart
+    _ =>
+      reject_contract(side_at, "target_side must be 'subject' or 'counterpart'")
   }
 }
 
@@ -363,7 +483,81 @@ fn parse_rule(
       check_keys(object, at, [
         "id", "role", "required", "kind", "required_operators",
       ])
-      KpiClock(parse_operators(object, at))
+      KpiClock(parse_token_set(object, at, "required_operators"))
+    }
+    "primary_attribution_shape" => {
+      check_keys(object, at, [
+        "id", "role", "required", "kind", "source", "require_guard",
+      ])
+      let source = contract_dataset(
+        object.get("source").unwrap_or(Json::null()),
+        @diagnostic.pointer_child(at, "source"),
+      )
+      let require_guard = parse_optional_bool(
+        object,
+        at,
+        "require_guard",
+        default=false,
+      )
+      PrimaryAttributionShape({ source, require_guard, })
+    }
+    "relation_target_grain" => {
+      check_keys(object, at, ["id", "role", "required", "kind", "target_side"])
+      RelationTargetGrain({ target_side: parse_target_side(object, at), })
+    }
+    "kpi_identity" => {
+      check_keys(object, at, [
+        "id", "role", "required", "kind", "forbid_tenant_in_grain",
+      ])
+      let forbid_tenant_in_grain = parse_optional_bool(
+        object,
+        at,
+        "forbid_tenant_in_grain",
+        default=false,
+      )
+      KpiIdentity({ forbid_tenant_in_grain, })
+    }
+    "tenant_lineage" => {
+      check_keys(object, at, [
+        "id", "role", "required", "kind", "tenant_dataset", "require_host_path",
+        "require_tenant_filterable",
+      ])
+      let tenant_dataset = contract_dataset(
+        object.get("tenant_dataset").unwrap_or(Json::null()),
+        @diagnostic.pointer_child(at, "tenant_dataset"),
+      )
+      let require_host_path = parse_optional_bool(
+        object,
+        at,
+        "require_host_path",
+        default=true,
+      )
+      let require_tenant_filterable = parse_optional_bool(
+        object,
+        at,
+        "require_tenant_filterable",
+        default=false,
+      )
+      if !require_host_path && !require_tenant_filterable {
+        reject_contract(
+          at, "at least one of require_host_path or require_tenant_filterable must be true",
+        )
+      }
+      TenantLineage({
+        tenant_dataset,
+        require_host_path,
+        require_tenant_filterable,
+      })
+    }
+    "sample_statistics" => {
+      check_keys(object, at, [
+        "id", "role", "required", "kind", "required_primary", "required_summaries",
+      ])
+      let required_primary = parse_optional_string(
+        object, at, "required_primary",
+      )
+      let required_summaries = parse_token_set(object, at, "required_summaries")
+      SampleStatistics({ required_primary, required_summaries, })
     }
     _ =>
       raise Rejected({

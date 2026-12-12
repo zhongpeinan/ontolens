@@ -46,6 +46,15 @@ pub fn evaluate(
             VendorGroupable =>
               eval_vendor_groupable(index, rule, subject, binding)
             KpiClock(_) => eval_kpi_clock(index, rule, subject, binding)
+            PrimaryAttributionShape(_) =>
+              eval_primary_attribution_shape(index, rule, subject, binding)
+            RelationTargetGrain(_) =>
+              eval_relation_target_grain(index, rule, subject, binding)
+            KpiIdentity(_) => eval_kpi_identity(index, rule, subject, binding)
+            TenantLineage(_) =>
+              eval_tenant_lineage(index, rule, subject, binding)
+            SampleStatistics(_) =>
+              eval_sample_statistics(index, rule, subject, binding)
           }
           let evidence = finding.evidence.iter().collect()
           evidence.push(evidence_contract(rule.at))
