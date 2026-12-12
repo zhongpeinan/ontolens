@@ -62,7 +62,7 @@ See [RFC 003](docs/rfc/003-semantic-contracts.md) for the evidence rules.
 ```sh
 bin/ontolens lint model.wasm --contract examples/ic.contract.json
 bin/ontolens lint model.wasm --contract examples/ic.contract.json --json
-node --test host/lint.test.mjs
+node --test host/lint.test.mjs host/az.test.mjs
 node --test conformance/verify.test.mjs
 ```
 
@@ -70,6 +70,14 @@ The tests build small fixtures from text. CI runs them without private files.
 Lint exits 0 when no required check blocks, 1 for a required failure or
 unknown, and 2 for execution errors such as an invalid contract. JSON reports
 include source, blocking status and ordered findings. Diagnostics use stderr.
+
+The IC example uses `"scope": "published"` to check direct A/Z endpoints
+in the supplied Telora artifact for ports, network devices, PON devices,
+FC switches, storage devices and servers. The default `"model"` scope
+keeps parity unknown when the producer cannot guarantee full enumeration.
+The published scope makes no claim about unpublished relations or runtime
+traversal. To run the same checks and mutations on an IC artifact, set
+`ONTOLENS_IC_WASM` and run `node --test host/az.test.mjs`.
 
 For the opt-in [#193](https://github.com/hh9527/lab-ontology/issues/193)
 comparison, supply an independently exported pre-waiver report. Use
@@ -82,8 +90,8 @@ node conformance/reconcile.mjs "$ONTOLENS_IC_WASM" examples/ic-193.contract.json
 ```
 
 Exit 1 indicates a discrepancy. Missing or incompatible references block
-comparison with exit 2. On the reference IC digest recorded below, port
-coverage passed, port parity remained unknown under partial coverage,
+comparison with exit 2. On the reference IC digest recorded below, the
+example contract passed all six published coverage and parity pairs,
 the KPI clock and network device vendor passed, and the FC switch vendor
 failed because groupability was explicitly false.
 

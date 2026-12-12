@@ -2,7 +2,14 @@
 let fixture_sha : String = "1111111111111111111111111111111111111111111111111111111111111111"
 
 ///|
-fn full_fixture_json(reordered~ : Bool = false) -> String {
+let merged_alternative : String =
+  #|{"id":"link_attached_device","choices":[{"from":{"dataset":"link_tbl","role":"a_device"},"to":{"dataset":"device","role":"id"}},{"from":{"dataset":"link_tbl","role":"z_device"},"to":{"dataset":"device","role":"id"}}]}
+
+///|
+fn full_fixture_json(
+  reordered~ : Bool = false,
+  alternative_declarations~ : String = merged_alternative,
+) -> String {
   let ds_alarm =
     #|["dataset",{"id":"alarm","kind":"Event","source":"alarm_src","subjects":[{"entity":"Alarm","field":"id"}],"grain":["tenant_id","id"],"scope":[],"clock":"ts","fields":[{"name":"id","column":"id","type":"String","storage_type":"String","nullable":false,"unit":null,"roles":["Key"]},{"name":"res_id","column":"res_id","type":"String","storage_type":"String","nullable":true,"unit":null,"roles":[]},{"name":"tenant_id","column":"tenant_id","type":"String","storage_type":"String","nullable":false,"unit":null,"roles":[]},{"name":"mecategory","column":"mecategory","type":"String","storage_type":"String","nullable":true,"unit":null,"roles":[]}]}]
   let ds_device =
@@ -29,7 +36,7 @@ fn full_fixture_json(reordered~ : Bool = false) -> String {
     #|    {"id":"down_link","hub":"link_tbl","participant":"device","a_relation":"link_a_device","z_relation":null,"direction":"Directed","guard":null}
     #|  ]
     #|}]
-  let rels =
+  let rels_start =
     #|["relations",{
     #|  "relations":[
     #|    {"id":"alarm_main_device","from":{"dataset":"alarm","role":"device"},"to":{"dataset":"device","role":"id"}},
@@ -37,9 +44,11 @@ fn full_fixture_json(reordered~ : Bool = false) -> String {
     #|    {"id":"link_a_device","from":{"dataset":"link_tbl","role":"a_device"},"to":{"dataset":"device","role":"id"}}
     #|  ],
     #|  "alternatives":[
-    #|    {"id":"alt_only_never_graph","choices":[{"from":{"dataset":"alarm","role":"x"},"to":{"dataset":"device","role":"id"}}]}
+    #|    {"id":"alt_only_never_graph","choices":[{"from":{"dataset":"alarm","role":"x"},"to":{"dataset":"device","role":"id"}}]},
+  let rels_end =
     #|  ]
     #|}]
+  let rels = rels_start + alternative_declarations + rels_end
   let ignored =
     #|["types",{}]
   let insts = if reordered {
@@ -157,6 +166,13 @@ test "adapts guarded Prefer, merged Or, compound to-guard, supplemental roles, a
 
   // Check merged Or relation
   let rel_merged = snap.relations.items()[1]
+  assert_eq(rel_merged.from_role.value(), Some(None))
+  assert_eq(rel_merged.to_role.value(), Some(None))
+  let choices_at = @model.EvidencePaths::parse([
+    "/entries/ontology.knowledge/data/instructions/5/1/alternatives/1/choices",
+  ])
+  assert_eq(rel_merged.from_role.at(), choices_at)
+  assert_eq(rel_merged.to_role.at(), choices_at)
   assert_eq(
     rel_merged.key.value(),
     Some(
@@ -219,6 +235,44 @@ test "adapts guarded Prefer, merged Or, compound to-guard, supplemental roles, a
     snap.links.items()[1].direction.value(),
     Some(@model.LinkDirection::AToZ),
   )
+}
+
+///|
+test "unusable supplemental alternatives leave relation roles unavailable" {
+  let missing_choices =
+    #|{"id":"link_attached_device"}
+  let empty_choices =
+    #|{"id":"link_attached_device","choices":[]}
+  let malformed_choices =
+    #|{"id":"link_attached_device","choices":{}}
+  let malformed_choice =
+    #|{"id":"link_attached_device","choices":[null]}
+  let missing_role =
+    #|{"id":"link_attached_device","choices":[{"from":{"dataset":"link_tbl"},"to":{"dataset":"device","role":"id"}}]}
+  let mismatched_endpoints =
+    #|{"id":"link_attached_device","choices":[{"from":{"dataset":"link_tbl","role":"a_device"},"to":{"dataset":"device","role":"id"}},{"from":{"dataset":"device","role":"id"},"to":{"dataset":"link_tbl","role":"z_device"}}]}
+  let alternatives = [
+    missing_choices,
+    empty_choices,
+    malformed_choices,
+    malformed_choice,
+    missing_role,
+    mismatched_endpoints,
+    merged_alternative + "," + merged_alternative,
+  ]
+  for alternative_declarations in alternatives {
+    let outcome = @telora.adapt_telora_str(
+      full_fixture_json(alternative_declarations~),
+      sha256=fixture_sha,
+    )
+    let relations = outcome.snapshot().unwrap().as_snapshot().relations
+    let merged = relations.items()[1]
+    assert_eq(
+      merged.from_role.reason(),
+      Some(@model.UnavailableReason::Omitted),
+    )
+    assert_eq(merged.to_role.reason(), Some(@model.UnavailableReason::Omitted))
+  }
 }
 
 ///|

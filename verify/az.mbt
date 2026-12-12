@@ -47,7 +47,15 @@ fn az_edges(
   )
   let a = []
   let z = []
-  let mut coverage = inventory.coverage
+  // Telora enumerates every published relation, while model coverage is partial.
+  let mut coverage = if spec.scope is PublishedScope &&
+    inventory.coverage is Partial &&
+    inventory.reason is Some(Unsupported) &&
+    index.validated_snapshot().as_snapshot().source.profile == telora_v1_profile {
+    @model.Coverage::Complete
+  } else {
+    inventory.coverage
+  }
   for relation in relations.items {
     let from = relation.from.value()
     let to = relation.to.value()
@@ -105,6 +113,14 @@ fn az_edges(
 }
 
 ///|
+fn az_expected(spec : AzSpec, expected : Json) -> Json {
+  if spec.scope is PublishedScope && expected is Object(fields) {
+    fields["scope"] = "published"
+  }
+  expected
+}
+
+///|
 fn eval_az_coverage(
   index : @index.SemanticIndex,
   rule : Rule,
@@ -124,11 +140,11 @@ fn eval_az_coverage(
     rule,
     Some(subject),
     verdict,
-    {
+    az_expected(spec, {
       "hub": spec.hub.dataset_id,
       "endpoint_roles": [spec.a_role, spec.z_role],
       "minimum_endpoints": 1,
-    },
+    }),
     {
       "a_count": Json::number(edges.a.length().to_double()),
       "z_count": Json::number(edges.z.length().to_double()),
@@ -462,12 +478,12 @@ fn eval_az_parity(
     rule,
     Some(subject),
     verdict,
-    {
+    az_expected(spec, {
       "hub": spec.hub.dataset_id,
       "a_role": spec.a_role,
       "z_role": spec.z_role,
       "missing_z": Json::array(missing_z),
-    },
+    }),
     {
       "a_count": Json::number(edges.a.length().to_double()),
       "z_count": Json::number(edges.z.length().to_double()),

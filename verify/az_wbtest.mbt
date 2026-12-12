@@ -13,13 +13,14 @@ fn verify_fixture_listing(
   items : Array[Json],
   path : String,
   partial~ : Bool = false,
+  reason~ : String = "redacted",
 ) -> Json {
   if partial {
     {
       "coverage": "partial",
       "items": Json::array(items),
       "at": [path],
-      "reason": "redacted",
+      "reason": reason,
     }
   } else {
     { "coverage": "complete", "items": Json::array(items), "at": [path] }
@@ -61,6 +62,7 @@ fn verify_fixture_dataset(
 fn verify_fixture_index(
   datasets : Array[Json],
   relations~ : Json = verify_fixture_listing([], "/relations"),
+  profile~ : String = "fixture",
 ) -> @index.SemanticIndex raise {
   let snapshot : Json = {
     "format": "ontolens/model-ir",
@@ -68,7 +70,7 @@ fn verify_fixture_index(
     "requires": [],
     "source": {
       "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-      "profile": "fixture",
+      "profile": profile,
       "adapter": "fixture/1",
       "revision": "fixture",
     },
@@ -167,6 +169,9 @@ fn az_fixture_edge(
 fn az_fixture_evaluate(
   edges : Array[Json],
   partial~ : Bool = false,
+  reason~ : String = "redacted",
+  profile~ : String = "fixture",
+  scope~ : Json? = None,
 ) -> ReadOnlyArray[Finding] raise {
   let index = verify_fixture_index(
     [
@@ -174,9 +179,41 @@ fn az_fixture_evaluate(
       verify_fixture_dataset("device"),
       verify_fixture_dataset("unrelated"),
     ],
-    relations=verify_fixture_listing(edges, "/relations", partial~),
+    relations=verify_fixture_listing(edges, "/relations", partial~, reason~),
+    profile~,
   )
-  verify_fixture_evaluate(index, {
+  verify_fixture_evaluate(index, az_fixture_contract(scope~))
+}
+
+///|
+fn az_fixture_contract(scope~ : Json? = None) -> Json {
+  let rules : Array[Json] = [
+    {
+      "id": "coverage",
+      "kind": "az_coverage",
+      "role": "participants",
+      "hub": "hub",
+      "a_role": "a",
+      "z_role": "z",
+    },
+    {
+      "id": "parity",
+      "kind": "az_parity",
+      "role": "participants",
+      "hub": "hub",
+      "a_role": "a",
+      "z_role": "z",
+      "field_pairs": [{ "a": "a_key", "z": "z_key" }],
+    },
+  ]
+  if scope is Some(value) {
+    for rule in rules {
+      if rule is Object(fields) {
+        fields["scope"] = value
+      }
+    }
+  }
+  {
     "format": "ontolens.contract",
     "version": 1,
     "roles": [
@@ -186,26 +223,8 @@ fn az_fixture_evaluate(
         "exclusions": ["unrelated"],
       },
     ],
-    "rules": [
-      {
-        "id": "coverage",
-        "kind": "az_coverage",
-        "role": "participants",
-        "hub": "hub",
-        "a_role": "a",
-        "z_role": "z",
-      },
-      {
-        "id": "parity",
-        "kind": "az_parity",
-        "role": "participants",
-        "hub": "hub",
-        "a_role": "a",
-        "z_role": "z",
-        "field_pairs": [{ "a": "a_key", "z": "z_key" }],
-      },
-    ],
-  })
+    "rules": Json::array(rules),
+  }
 }
 
 ///|
@@ -326,4 +345,106 @@ test "A/Z complete endpoint counts prove imbalance despite an unavailable key" {
     "z_count": 0,
     "unmatched_z": [],
   })
+}
+
+///|
+test "A/Z published scope closes the Telora relation listing" {
+  let profile = telora_v1_profile
+  let a = az_fixture_edge("a1", "a", "a_key")
+  let z = az_fixture_edge("z1", "z", "z_key")
+  for
+    (edges, coverage, parity) in [
+      ([], Fail, Pass),
+      ([a], Pass, Fail),
+      ([a, z], Pass, Pass),
+    ] {
+    let findings = az_fixture_evaluate(
+      edges,
+      partial=true,
+      reason="unsupported",
+      profile~,
+      scope=Some("published"),
+    )
+    assert_eq(findings[0].verdict, coverage)
+    assert_eq(findings[2].verdict, parity)
+    assert_eq(findings[0].coverage, Complete)
+    assert_eq(findings[2].coverage, Complete)
+    assert_true(findings[0].expected is { "scope": "published", .. })
+    assert_true(findings[2].expected is { "scope": "published", .. })
+    assert_true(
+      findings[2].evidence.any(e => {
+        e.path.raw == "/relations" && e.reason == Some("unsupported")
+      }),
+    )
+  }
+  for
+    (profile, reason, scope) in [
+      (profile, "unsupported", None),
+      (profile, "unsupported", Some(Json::string("model"))),
+      (profile, "redacted", Some(Json::string("published"))),
+      ("fixture", "unsupported", Some(Json::string("published"))),
+    ] {
+    let findings = az_fixture_evaluate(
+      [],
+      partial=true,
+      reason~,
+      profile~,
+      scope~,
+    )
+    assert_eq(findings[0].verdict, Unknown)
+    assert_eq(findings[2].verdict, Unknown)
+    assert_eq(findings[2].coverage, Partial)
+  }
+}
+
+///|
+test "A/Z published scope preserves unresolved endpoint facts" {
+  let a = az_fixture_edge("a1", "a", "a_key")
+  let z = az_fixture_edge("z1", "z", "z_key")
+  guard z is Object(fields) else { fail("expected relation object") }
+  let profile = telora_v1_profile
+  let reason = "unsupported"
+  let scope = Some(Json::string("published"))
+  for
+    (fact, expected_coverage) in [
+      ("from_role", Unknown),
+      ("from", Unknown),
+      ("key", Pass),
+    ] {
+    let relation = fields.copy()
+    let path = "/relations/z1/" + fact
+    relation[fact] = verify_fixture_unknown(path)
+    let edges = if fact == "key" {
+      [a, Json::object(relation)]
+    } else {
+      [Json::object(relation)]
+    }
+    let findings = az_fixture_evaluate(
+      edges,
+      partial=true,
+      profile~,
+      reason~,
+      scope~,
+    )
+    assert_eq(findings[0].verdict, expected_coverage)
+    assert_eq(findings[2].verdict, Unknown)
+    assert_eq(findings[2].coverage, Partial)
+    assert_true(
+      findings[2].evidence.any(e => {
+        e.path.raw == path && e.reason == Some("redacted")
+      }),
+    )
+  }
+}
+
+///|
+test "A/Z contract rejects invalid scopes at the property" {
+  for scope in [Json::string("artifact"), Json::null()] {
+    let contract = az_fixture_contract(scope=Some(scope))
+    guard parse_contract(contract.stringify()) is Invalid(diagnostics) else {
+      fail("expected invalid A/Z scope")
+    }
+    assert_eq(diagnostics[0].code, "invalid_contract")
+    assert_eq(diagnostics[0].path.raw, "/rules/0/scope")
+  }
 }

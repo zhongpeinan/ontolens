@@ -1,8 +1,15 @@
 ///|
+priv enum AzScope {
+  ModelScope
+  PublishedScope
+}
+
+///|
 priv struct AzSpec {
   hub : @model.DatasetRef
   a_role : String
   z_role : String
+  scope : AzScope
   field_pairs : ReadOnlyArray[(@model.FieldRef, @model.FieldRef)]
 }
 
@@ -316,6 +323,15 @@ fn parse_az(
   )
   let a_role = contract_property(object, path, "a_role")
   let z_role = contract_property(object, path, "z_role")
+  let scope = match parse_optional_string(object, path, "scope") {
+    None | Some("model") => ModelScope
+    Some("published") => PublishedScope
+    Some(_) =>
+      reject_contract(
+        @diagnostic.pointer_child(path, "scope"),
+        "scope must be 'model' or 'published'",
+      )
+  }
   if a_role == z_role {
     reject_contract(
       @diagnostic.pointer_child(path, "z_role"),
@@ -338,7 +354,7 @@ fn parse_az(
     }
     pairs.push((contract_field(hub, a, at), contract_field(hub, z, at)))
   }
-  { hub, a_role, z_role, field_pairs: ReadOnlyArray::from_array(pairs), }
+  { hub, a_role, z_role, scope, field_pairs: ReadOnlyArray::from_array(pairs), }
 }
 
 ///|
@@ -465,13 +481,13 @@ fn parse_rule(
   let kind = match contract_property(object, at, "kind") {
     "az_coverage" => {
       check_keys(object, at, [
-        "id", "role", "required", "kind", "hub", "a_role", "z_role",
+        "id", "role", "required", "kind", "hub", "a_role", "z_role", "scope",
       ])
       AzCoverage(parse_az(object, at))
     }
     "az_parity" => {
       check_keys(object, at, [
-        "id", "role", "required", "kind", "hub", "a_role", "z_role", "field_pairs",
+        "id", "role", "required", "kind", "hub", "a_role", "z_role", "scope", "field_pairs",
       ])
       AzParity(parse_az(object, at))
     }

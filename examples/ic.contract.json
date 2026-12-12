@@ -6,6 +6,11 @@
       "id": "link_participants",
       "required_subjects": ["port"]
     },
+    {"id": "network_links", "required_subjects": ["network_device"]},
+    {"id": "pon_links", "required_subjects": ["pon_device"]},
+    {"id": "fc_links", "required_subjects": ["source_FCSwitchDevice"]},
+    {"id": "storage_links", "required_subjects": ["storage_device"]},
+    {"id": "server_links", "required_subjects": ["server_device"]},
     {
       "id": "vendor_reportable_devices",
       "required_subjects": ["network_device", "source_FCSwitchDevice"],
@@ -27,6 +32,7 @@
       "id": "endpoint_coverage",
       "role": "link_participants",
       "kind": "az_coverage",
+      "scope": "published",
       "hub": "physical_link",
       "a_role": "a_port_dn",
       "z_role": "z_port_dn"
@@ -35,10 +41,106 @@
       "id": "endpoint_parity",
       "role": "link_participants",
       "kind": "az_parity",
+      "scope": "published",
       "hub": "physical_link",
       "a_role": "a_port_dn",
       "z_role": "z_port_dn",
       "field_pairs": [{"a": "a_port_dn", "z": "z_port_dn"}]
+    },
+    {
+      "id": "network_endpoint_coverage",
+      "role": "network_links",
+      "kind": "az_coverage",
+      "scope": "published",
+      "hub": "physical_link",
+      "a_role": "a_device",
+      "z_role": "z_device"
+    },
+    {
+      "id": "network_endpoint_parity",
+      "role": "network_links",
+      "kind": "az_parity",
+      "scope": "published",
+      "hub": "physical_link",
+      "a_role": "a_device",
+      "z_role": "z_device",
+      "field_pairs": [{"a": "a_ne_res_id", "z": "z_ne_res_id"}]
+    },
+    {
+      "id": "pon_endpoint_coverage",
+      "role": "pon_links",
+      "kind": "az_coverage",
+      "scope": "published",
+      "hub": "physical_link",
+      "a_role": "a_pon",
+      "z_role": "z_pon"
+    },
+    {
+      "id": "pon_endpoint_parity",
+      "role": "pon_links",
+      "kind": "az_parity",
+      "scope": "published",
+      "hub": "physical_link",
+      "a_role": "a_pon",
+      "z_role": "z_pon",
+      "field_pairs": [{"a": "a_ne_res_id", "z": "z_ne_res_id"}]
+    },
+    {
+      "id": "fc_endpoint_coverage",
+      "role": "fc_links",
+      "kind": "az_coverage",
+      "scope": "published",
+      "hub": "physical_link",
+      "a_role": "fc_a_reference",
+      "z_role": "fc_z_reference"
+    },
+    {
+      "id": "fc_endpoint_parity",
+      "role": "fc_links",
+      "kind": "az_parity",
+      "scope": "published",
+      "hub": "physical_link",
+      "a_role": "fc_a_reference",
+      "z_role": "fc_z_reference",
+      "field_pairs": [{"a": "a_ne_res_id", "z": "z_ne_res_id"}]
+    },
+    {
+      "id": "storage_endpoint_coverage",
+      "role": "storage_links",
+      "kind": "az_coverage",
+      "scope": "published",
+      "hub": "physical_link",
+      "a_role": "a_storage",
+      "z_role": "z_storage"
+    },
+    {
+      "id": "storage_endpoint_parity",
+      "role": "storage_links",
+      "kind": "az_parity",
+      "scope": "published",
+      "hub": "physical_link",
+      "a_role": "a_storage",
+      "z_role": "z_storage",
+      "field_pairs": [{"a": "a_ne_res_id", "z": "z_ne_res_id"}]
+    },
+    {
+      "id": "server_endpoint_coverage",
+      "role": "server_links",
+      "kind": "az_coverage",
+      "scope": "published",
+      "hub": "physical_link",
+      "a_role": "a_server",
+      "z_role": "z_server"
+    },
+    {
+      "id": "server_endpoint_parity",
+      "role": "server_links",
+      "kind": "az_parity",
+      "scope": "published",
+      "hub": "physical_link",
+      "a_role": "a_server",
+      "z_role": "z_server",
+      "field_pairs": [{"a": "a_ne_res_id", "z": "z_ne_res_id"}]
     },
     {
       "id": "vendor_groupable",

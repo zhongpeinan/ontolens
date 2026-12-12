@@ -718,6 +718,46 @@ priv struct DeclRel {
 }
 
 ///|
+priv struct DeclAlternative {
+  choices : Json?
+  choices_ptr : @model.JsonPointer
+}
+
+///|
+priv struct RelationDeclarations {
+  direct : Map[String, Array[DeclRel]]
+  alternatives : Map[String, DeclAlternative?]
+}
+
+///|
+fn alternative_endpoint_matches(endpoint : Json?, dataset : String) -> Bool {
+  endpoint is Some(Object(endpoint_obj)) &&
+  endpoint_obj.get("dataset") is Some(String(endpoint_dataset)) &&
+  endpoint_dataset == dataset &&
+  endpoint_obj.get("role") is Some(String(role)) &&
+  !role.is_empty()
+}
+
+///|
+fn DeclAlternative::matches(
+  self : DeclAlternative,
+  from_ds : String,
+  to_ds : String,
+) -> Bool {
+  guard self.choices is Some(Array(choices)) && !choices.is_empty() else {
+    return false
+  }
+  for choice in choices {
+    guard choice is Object(choice_obj) &&
+      alternative_endpoint_matches(choice_obj.get("from"), from_ds) &&
+      alternative_endpoint_matches(choice_obj.get("to"), to_ds) else {
+      return false
+    }
+  }
+  true
+}
+
+///|
 fn parse_decl_endpoint(
   obj : Map[String, Json],
   side : String,
@@ -744,6 +784,7 @@ fn parse_decl_endpoint(
 ///|
 fn resolve_supplemental_roles(
   decls : Array[DeclRel]?,
+  alternative : DeclAlternative?,
   rel_ptr : @model.JsonPointer,
   from_ds : String,
   to_ds : String,
@@ -751,6 +792,11 @@ fn resolve_supplemental_roles(
 ) -> (@model.Fact[String?], @model.Fact[String?]) raise AdaptFail {
   match decls {
     None => {
+      // Alternative roles belong to individual choices.
+      if alternative is Some(decl) && decl.matches(from_ds, to_ds) {
+        let at = @model.EvidencePaths::single(decl.choices_ptr)
+        return (@model.Fact::known(None, at~), @model.Fact::known(None, at~))
+      }
       let at = @model.EvidencePaths::single(rel_ptr)
       (
         @model.Fact::unavailable(@model.UnavailableReason::Omitted, at~),
@@ -1477,7 +1523,7 @@ fn lower_relation(
   ctx : AdaptCtx,
   json : Json,
   rel_ptr : @model.JsonPointer,
-  decl_map : Map[String, Array[DeclRel]],
+  declarations : RelationDeclarations,
 ) -> @model.Relation raise AdaptFail {
   ctx.bump_record(rel_ptr)
   let obj = expect_object(json, rel_ptr)
@@ -1569,7 +1615,8 @@ fn lower_relation(
   )
 
   let (from_role, to_role) = resolve_supplemental_roles(
-    decl_map.get(rel_id_str),
+    declarations.direct.get(rel_id_str),
+    declarations.alternatives.get(rel_id_str).unwrap_or(None),
     rel_ptr,
     from_ds_str,
     to_ds_str,
@@ -1802,21 +1849,41 @@ fn adapt_parsed_json(
   }
   let caps_obj = expect_object(caps_json, caps_ptr)
 
-  // Pre-index supplemental relations.relations without unioning with capabilities
-  let decl_map : Map[String, Array[DeclRel]] = Map([])
+  // Index supplemental declarations for capabilities.relations.
+  let declarations : RelationDeclarations = {
+    direct: Map([]),
+    alternatives: Map([]),
+  }
   match rels_entry {
     None => ()
     Some((rels_ptr, rels_json)) => {
       let rels_obj = expect_object(rels_json, rels_ptr)
       match rels_obj.get("alternatives") {
         None => ()
-        Some(alt_json) =>
-          ignore(
-            expect_array(
-              alt_json,
-              @diagnostic.pointer_child(rels_ptr, "alternatives"),
-            ),
-          )
+        Some(alt_json) => {
+          let alt_list_ptr = @diagnostic.pointer_child(rels_ptr, "alternatives")
+          let alternatives = expect_array(alt_json, alt_list_ptr)
+          for index, alternative in alternatives {
+            if alternative is Object(alt_obj) &&
+              alt_obj.get("id") is Some(String(id)) &&
+              !id.is_empty() {
+              // A duplicate declaration ID is ambiguous.
+              declarations.alternatives[id] = if declarations.alternatives.contains(
+                  id,
+                ) {
+                None
+              } else {
+                Some({
+                  choices: alt_obj.get("choices"),
+                  choices_ptr: @diagnostic.pointer_child(
+                    @diagnostic.pointer_index(alt_list_ptr, index),
+                    "choices",
+                  ),
+                })
+              }
+            }
+          }
+        }
       }
       match rels_obj.get("relations") {
         None => ()
@@ -1843,9 +1910,9 @@ fn adapt_parsed_json(
               to_role_ptr,
               decl_ptr,
             }
-            match decl_map.get(rel_id) {
+            match declarations.direct.get(rel_id) {
               Some(arr) => arr.push(entry)
-              None => decl_map[rel_id] = [entry]
+              None => declarations.direct[rel_id] = [entry]
             }
           }
         }
@@ -1953,7 +2020,7 @@ fn adapt_parsed_json(
         ctx,
         rel_json,
         @diagnostic.pointer_index(rels_ptr, k),
-        decl_map,
+        declarations,
       ),
     )
   }

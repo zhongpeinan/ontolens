@@ -70,6 +70,25 @@ An existential check passes as soon as a known witness exists. Without a witness
 
 Coverage reflects the relevant observations, including unavailable facts, and can be partial even for a decisive verdict. Distinguish inventory absence from an unresolved lookup. A matching ID found in a partial listing establishes presence. A miss in a partial listing leaves presence unknown. A complete listing and a failed lookup establish absence. Report contract and model JSON pointers together with any reasons for unresolved evidence. Model pointers refer to the source observation identified by the adapter.
 
+### A/Z evaluation scope
+
+Both A/Z rules accept an optional `scope`. The default `"model"` asks about
+the entire model and inherits the source inventory's coverage. Use
+`"published"` on both rules to check the direct endpoints in one artifact.
+The Telora v1 adapter reads every record of the required
+`capabilities.relations` array. Within this scope the verifier can enumerate
+that array exhaustively even when the producer gives no completeness
+guarantee for the underlying model (`partial` with reason `unsupported`).
+Other profiles and reasons retain their original coverage. The original
+inventory evidence stays in the finding and `expected.scope` records the
+published scope. A pass applies only to the artifact identified by the digest.
+
+An alternative with compatible choices has roles on its branches and no
+single direct role. Its choices do not increase direct endpoint counts.
+Unresolved membership still prevents an exhaustive comparison. Missing key
+or cardinality facts can leave parity unknown even when the counts match.
+Checking the union of the branches or runtime traversal requires separate tests.
+
 ### Built-in obligations
 
 - A/Z coverage asks whether each required participant has at least one qualifying published endpoint for the configured hub. One observed endpoint suffices even with partial coverage.
