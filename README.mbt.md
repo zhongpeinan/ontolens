@@ -74,6 +74,44 @@ git config core.hooksPath .githooks
 Push and pull requests to `main` run `.github/workflows/stable_check.yml`:
 install MoonBit, then `moon check --deny-warn`, format verification, and
 `moon test` (debug and release) across Ubuntu, macOS, and Windows.
+Ubuntu also runs the host, CLI and JS/Wasm conformance checks below.
+
+## Observe release checks
+
+From the repository root, with `ONTOLENS_IC_WASM` unset:
+
+```sh
+moon test --target js,wasm
+moon build --target js
+node --test host/*.test.mjs
+node --test conformance/observe.test.mjs
+```
+
+The conformance suite compares parsed JS and Wasm observations with
+independent expectations for the [RFC 002 test matrix](docs/rfc/002-model-ir.md#7-test-plan-and-stabilization-criteria).
+No private artifact or sibling checkout is needed.
+
+For a separate IC reconciliation, explicitly supply a local artifact after
+building the bridge. The tests do not download or run the guest module.
+
+```sh
+export ONTOLENS_IC_WASM=/absolute/path/to/ic-model.wasm
+moon test --target js
+node --test host/*.test.mjs
+bin/ontolens inspect "$ONTOLENS_IC_WASM" --relation alarm_main_network_device --json
+```
+
+The reference run used SHA-256
+`1ff8caadd2738062e0307e336cb16e7872f807c6e8b279d68adaf18eb29c2528`.
+No discrepancies were found for observed IDs, entity adjacency, alarm
+guard, ordered Prefer branches, both tenant predicates, merged link key
+or the checked evidence pointers. These checks do not imply complete
+publication of the model. For another digest, the test locates records
+by ID instead of assuming the reference instruction offsets.
+
+The matrix checks stale correspondence against IDs returned by the index
+and compares endpoint keys in the test harness. These are release checks,
+not a public cross-version alignment or lint API.
 
 ## Layout
 

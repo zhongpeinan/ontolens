@@ -1,0 +1,12 @@
+import {
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "zhongpeinan/ontolens/adapter/telora",
+  "zhongpeinan/ontolens/codec",
+  "zhongpeinan/ontolens/diagnostic",
+  "zhongpeinan/ontolens/index",
+  "zhongpeinan/ontolens/model",
+  "zhongpeinan/ontolens/validation",
+}
+
+pkgtype(kind: "executable")
