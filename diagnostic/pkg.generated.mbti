@@ -34,8 +34,10 @@ pub(all) enum Severity {
 
 #derive(Compare, Eq, Hash, @debug.Debug)
 pub(all) enum Stage {
+  Extract
   Utf8
   JsonParse
+  Adapt
   Decode
   Version
   Validate

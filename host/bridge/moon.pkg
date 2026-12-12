@@ -1,0 +1,13 @@
+import {
+  "zhongpeinan/ontolens/adapter/telora",
+  "zhongpeinan/ontolens/codec",
+  "zhongpeinan/ontolens/diagnostic",
+}
+
+supported_targets = "js"
+
+pkgtype(kind: "foreign_library")
+
+options(
+  link: { "js": { "format": "esm" } },
+)

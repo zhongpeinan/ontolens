@@ -1,0 +1,46 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "zhongpeinan/ontolens/adapter/telora"
+
+import {
+  "moonbitlang/core/debug",
+  "zhongpeinan/ontolens/diagnostic",
+  "zhongpeinan/ontolens/validation",
+}
+
+// Values
+pub fn adapt_telora_bytes(BytesView, sha256~ : String, limits? : Limits) -> AdaptOutcome
+
+pub fn adapt_telora_str(String, sha256~ : String, limits? : Limits) -> AdaptOutcome
+
+pub let supported_build_info_version : Int32
+
+pub let supported_knowledge_contract : String
+
+pub let telora_adapter_id : String
+
+pub let telora_profile : String
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub enum AdaptOutcome {
+  Adapted(@validation.ValidatedSnapshot)
+  Failed(ReadOnlyArray[@diagnostic.Diagnostic])
+}
+pub fn AdaptOutcome::diagnostics(Self) -> ReadOnlyArray[@diagnostic.Diagnostic]
+pub fn AdaptOutcome::is_ok(Self) -> Bool
+pub fn AdaptOutcome::snapshot(Self) -> @validation.ValidatedSnapshot?
+
+#derive(Eq, @debug.Debug)
+pub struct Limits {
+  max_section_bytes : Int32
+  max_records : Int32
+  max_expression_depth : Int32
+}
+pub fn Limits::default() -> Self
+pub fn Limits::new(max_section_bytes? : Int32, max_records? : Int32, max_expression_depth? : Int32) -> Self
+
+// Type aliases
+
+// Traits

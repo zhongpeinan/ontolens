@@ -2,8 +2,10 @@
 /// Pipeline stage responsible for a diagnostic.
 #derive(Eq, Hash, Compare, Debug)
 pub(all) enum Stage {
+  Extract
   Utf8
   JsonParse
+  Adapt
   Decode
   Version
   Validate
