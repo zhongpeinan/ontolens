@@ -20,6 +20,15 @@ pub fn[T : Eq] Fact::same_observation(self : Fact[T], other : Fact[T]) -> Bool {
 }
 
 ///|
+fn[T : Eq] same_optional_fact(a : Fact[T]?, b : Fact[T]?) -> Bool {
+  match (a, b) {
+    (Some(a), Some(b)) => a.same_observation(b)
+    (None, None) => true
+    _ => false
+  }
+}
+
+///|
 fn[T] arrays_equal_by(
   a : ReadOnlyArray[T],
   b : ReadOnlyArray[T],
@@ -117,7 +126,9 @@ pub fn Field::same_observation(self : Field, other : Field) -> Bool {
   self.storage_type.same_observation(other.storage_type) &&
   self.nullable.same_observation(other.nullable) &&
   self.unit.same_observation(other.unit) &&
-  self.declared_roles.same_observation(other.declared_roles)
+  self.declared_roles.same_observation(other.declared_roles) &&
+  same_optional_fact(self.key, other.key) &&
+  same_optional_fact(self.time, other.time)
 }
 
 ///|
@@ -139,11 +150,7 @@ pub fn Dimension::same_observation(self : Dimension, other : Dimension) -> Bool 
   self.projectable.same_observation(other.projectable) &&
   self.operators.same_observation(other.operators) &&
   self.utc_bucket.same_observation(other.utc_bucket) &&
-  (match (self.computed, other.computed) {
-    (Some(a), Some(b)) => a.same_observation(b)
-    (None, None) => true
-    _ => false
-  })
+  same_optional_fact(self.computed, other.computed)
 }
 
 ///|
@@ -184,6 +191,8 @@ pub fn Dataset::same_observation(self : Dataset, other : Dataset) -> Bool {
   self.scope.same_observation(other.scope) &&
   self.parent.same_observation(other.parent) &&
   self.clock.same_observation(other.clock) &&
+  same_optional_fact(self.group_identity, other.group_identity) &&
+  same_optional_fact(self.samples, other.samples) &&
   same_listing_by_ref(
     self.fields,
     other.fields,

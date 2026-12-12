@@ -38,6 +38,10 @@ You can also use `node bin/ontolens` instead of modifying `PATH`.
 Counts describe observed records. A partial listing with zero items does
 not establish absence. Entity members and each edge direction carry their
 own coverage. Evidence paths are JSON Pointers into the original section.
+Entity inspection shows the published group identity, sample definitions,
+field key flags, and time encodings. The sample definitions are available
+even when the measures listing is empty. In JSON, `samples`, `group_identity`,
+and field `time` carry the producer's data in profile-tagged `raw` values.
 With `--json`, stdout contains one inspection object, including the source
 digest. Diagnostics go to stderr. Errors produce no inspection object.
 

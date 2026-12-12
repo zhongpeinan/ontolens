@@ -11,6 +11,8 @@ pub struct Field {
   nullable : Fact[Bool]
   unit : Fact[String?]
   declared_roles : Fact[TokenSet]
+  key : Fact[Bool]?
+  time : Fact[ProfilePayload?]?
 }
 
 ///|
@@ -25,6 +27,8 @@ pub fn Field::new(
   nullable~ : Fact[Bool],
   unit~ : Fact[String?],
   declared_roles~ : Fact[TokenSet],
+  key? : Fact[Bool],
+  time? : Fact[ProfilePayload?],
 ) -> Field {
   {
     id,
@@ -36,6 +40,8 @@ pub fn Field::new(
     nullable,
     unit,
     declared_roles,
+    key,
+    time,
   }
 }
 
@@ -187,6 +193,8 @@ pub struct Dataset {
   fields : Listing[Field]
   dimensions : Listing[Dimension]
   measures : Listing[Measure]
+  group_identity : Fact[ProfilePayload?]?
+  samples : Fact[ProfilePayload]?
 }
 
 ///|
@@ -206,6 +214,8 @@ pub fn Dataset::new(
   fields~ : Listing[Field],
   dimensions~ : Listing[Dimension],
   measures~ : Listing[Measure],
+  group_identity? : Fact[ProfilePayload?],
+  samples? : Fact[ProfilePayload],
 ) -> Dataset {
   {
     id,
@@ -222,6 +232,8 @@ pub fn Dataset::new(
     fields,
     dimensions,
     measures,
+    group_identity,
+    samples,
   }
 }
 

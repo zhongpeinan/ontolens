@@ -62,8 +62,10 @@ pub struct Dataset {
   fields : Listing[Field]
   dimensions : Listing[Dimension]
   measures : Listing[Measure]
+  group_identity : Fact[ProfilePayload?]?
+  samples : Fact[ProfilePayload]?
 }
-pub fn Dataset::new(id~ : DatasetRef, persistent_id~ : Fact[PersistentId?], at~ : EvidencePaths, symbol~ : Fact[String], kind~ : Fact[String], source~ : Fact[String?], subjects~ : Fact[ReadOnlyArray[SubjectBinding]], grain~ : Fact[ReadOnlyArray[FieldRef]], scope~ : Fact[ProfilePayload?], parent~ : Fact[DatasetRef?], clock~ : Fact[ProfilePayload?], fields~ : Listing[Field], dimensions~ : Listing[Dimension], measures~ : Listing[Measure]) -> Self
+pub fn Dataset::new(id~ : DatasetRef, persistent_id~ : Fact[PersistentId?], at~ : EvidencePaths, symbol~ : Fact[String], kind~ : Fact[String], source~ : Fact[String?], subjects~ : Fact[ReadOnlyArray[SubjectBinding]], grain~ : Fact[ReadOnlyArray[FieldRef]], scope~ : Fact[ProfilePayload?], parent~ : Fact[DatasetRef?], clock~ : Fact[ProfilePayload?], fields~ : Listing[Field], dimensions~ : Listing[Dimension], measures~ : Listing[Measure], group_identity? : Fact[ProfilePayload?], samples? : Fact[ProfilePayload]) -> Self
 pub fn Dataset::same_identity(Self, Self) -> Bool
 pub fn Dataset::same_observation(Self, Self) -> Bool
 pub fn Dataset::scoped_ref(Self) -> ScopedRef
@@ -143,8 +145,10 @@ pub struct Field {
   nullable : Fact[Bool]
   unit : Fact[String?]
   declared_roles : Fact[TokenSet]
+  key : Fact[Bool]?
+  time : Fact[ProfilePayload?]?
 }
-pub fn Field::new(id~ : FieldRef, persistent_id~ : Fact[PersistentId?], at~ : EvidencePaths, physical_column~ : Fact[String?], logical_type~ : Fact[TypeDescriptor], storage_type~ : Fact[TypeDescriptor?], nullable~ : Fact[Bool], unit~ : Fact[String?], declared_roles~ : Fact[TokenSet]) -> Self
+pub fn Field::new(id~ : FieldRef, persistent_id~ : Fact[PersistentId?], at~ : EvidencePaths, physical_column~ : Fact[String?], logical_type~ : Fact[TypeDescriptor], storage_type~ : Fact[TypeDescriptor?], nullable~ : Fact[Bool], unit~ : Fact[String?], declared_roles~ : Fact[TokenSet], key? : Fact[Bool], time? : Fact[ProfilePayload?]) -> Self
 pub fn Field::same_identity(Self, Self) -> Bool
 pub fn Field::same_observation(Self, Self) -> Bool
 pub fn Field::scoped_ref(Self) -> ScopedRef

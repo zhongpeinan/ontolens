@@ -86,6 +86,57 @@ test("reports entity members and relation directions with their own coverage", (
   assert.equal(report.outgoing.coverage, "partial");
 });
 
+test("reports sample declarations with zero published measures", async () => {
+  const fixture = structuredClone(metadata);
+  const instructions = fixture.entries["ontology.knowledge"].data.instructions;
+  const device = instructions.find(([tag, value]) => tag === "dataset" && value.id === "device")[1];
+  device.group_identity = { fields: ["tenant_id", "id"], attributes: [] };
+  device.samples = [{
+    field: "cpu_usage",
+    definition: { name: "cpu_utilization", primary: "Mean", summaries: ["Latest", "Min", "Max"] },
+    names: [],
+    nullable: true,
+  }];
+  device.fields[0].key = true;
+  device.fields[0].time = null;
+  device.fields[1].key = false;
+  device.fields.push(
+    { name: "cpu_usage", type: "Float", nullable: true },
+    { name: "ts", type: "DateTimeUtc", nullable: false, time: { encoding: "Rfc3339Text", semantics: "Utc" } },
+  );
+  instructions.find(([tag]) => tag === "capabilities")[1].measures = [];
+  const sampleModel = "samples.wasm";
+  await writeFile(join(cwd, sampleModel), buildTestWasm([
+    { name: TELORA_SECTION_NAME, payload: JSON.stringify(fixture) },
+  ]));
+
+  const args = [sampleModel, "--entity", "device"];
+  const terminal = inspect(args).stdout;
+  assert.match(terminal, /Group identity: .*tenant_id/);
+  assert.match(terminal, /Samples:\n.*"summaries":\["Latest","Min","Max"\]/);
+  assert.match(terminal, /Key: false/);
+  assert.match(terminal, /Time: .*Rfc3339Text/);
+  assert.match(terminal, /Measures: 0 observed/);
+
+  const { record, measures } = JSON.parse(inspect([...args, "--json"]).stdout);
+  assert.equal(measures.count, 0);
+  const fields = Object.fromEntries(record.fields.items.map((field) => [field.id.at(-1), field]));
+  for (const [fact, value] of [
+    [record.group_identity, device.group_identity],
+    [record.samples, device.samples],
+    [fields.id.key, true],
+    [fields.id.time, null],
+    [fields.serial_identity.key, false],
+    [fields.ts.time, device.fields.at(-1).time],
+  ]) {
+    assert.equal(fact.state, "known");
+    assert.deepEqual(fact.value?.raw ?? fact.value, value);
+    assert.deepEqual(resolveJsonPointer(fixture, fact.at[0]), value);
+  }
+  assert.equal(fields.serial_identity.time.reason, "omitted");
+  assert.equal(fields.tenant_id.key.reason, "omitted");
+});
+
 test("reports relation cardinalities, guard, ordered Prefer branches and provenance", () => {
   const args = [model, "--relation", "alarm_main_device"];
   const terminal = inspect(args);

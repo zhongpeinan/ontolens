@@ -501,7 +501,9 @@
         "storage_type": { "$ref": "#/$defs/FactBase" },
         "nullable": { "$ref": "#/$defs/FactBase" },
         "unit": { "$ref": "#/$defs/FactBase" },
-        "declared_roles": { "$ref": "#/$defs/FactBase" }
+        "declared_roles": { "$ref": "#/$defs/FactBase" },
+        "key": { "$ref": "#/$defs/FactBase" },
+        "time": { "$ref": "#/$defs/FactBase" }
       }
     },
     "Dimension": {
@@ -590,6 +592,8 @@
         "scope": { "$ref": "#/$defs/FactBase" },
         "parent": { "$ref": "#/$defs/FactBase" },
         "clock": { "$ref": "#/$defs/FactBase" },
+        "group_identity": { "$ref": "#/$defs/FactBase" },
+        "samples": { "$ref": "#/$defs/FactBase" },
         "fields": {
           "allOf": [
             { "$ref": "#/$defs/ListingBase" },

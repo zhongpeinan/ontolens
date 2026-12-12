@@ -456,6 +456,14 @@ fn write_field(buf : StringBuilder, field : @model.Field) -> Unit {
   write_fact(buf, field.unit, (b, v) => write_nullable(b, v, write_str))
   write_key(buf, "declared_roles", false)
   write_fact(buf, field.declared_roles, write_token_set)
+  if field.key is Some(key) {
+    write_key(buf, "key", false)
+    write_fact(buf, key, write_bool)
+  }
+  if field.time is Some(time) {
+    write_key(buf, "time", false)
+    write_fact(buf, time, (b, v) => write_nullable(b, v, write_profile_payload))
+  }
   buf.write_char('}')
 }
 
@@ -571,6 +579,16 @@ fn write_dataset(buf : StringBuilder, ds : @model.Dataset) -> Unit {
   write_fact(buf, ds.clock, (b, v) => {
     write_nullable(b, v, write_profile_payload)
   })
+  if ds.group_identity is Some(group_identity) {
+    write_key(buf, "group_identity", false)
+    write_fact(buf, group_identity, (b, v) => {
+      write_nullable(b, v, write_profile_payload)
+    })
+  }
+  if ds.samples is Some(samples) {
+    write_key(buf, "samples", false)
+    write_fact(buf, samples, write_profile_payload)
+  }
   write_key(buf, "fields", false)
   write_record_listing(buf, ds.fields, @model.Field::scoped_ref, write_field)
   write_key(buf, "dimensions", false)

@@ -324,6 +324,34 @@ fn lower_type_descriptor(
 }
 
 ///|
+fn lower_optional_profile_object(
+  obj : Map[String, Json],
+  key : String,
+  parent_ptr : @model.JsonPointer,
+) -> @model.Fact[@model.ProfilePayload?] raise AdaptFail {
+  let ptr = @diagnostic.pointer_child(parent_ptr, key)
+  match obj.get(key) {
+    None =>
+      @model.Fact::unavailable(
+        @model.UnavailableReason::Omitted,
+        at=@model.EvidencePaths::single(parent_ptr),
+      )
+    Some(Null) => @model.Fact::known(None, at=@model.EvidencePaths::single(ptr))
+    Some(Object(_) as value) =>
+      @model.Fact::known(
+        Some(profile_payload(value, ptr)),
+        at=@model.EvidencePaths::single(ptr),
+      )
+    Some(_) =>
+      raise fail_adapt(
+        code="invalid_type",
+        path=ptr,
+        message="expected object or null for " + key,
+      )
+  }
+}
+
+///|
 fn lower_cardinality(
   json : Json,
   path : @model.JsonPointer,
@@ -921,6 +949,8 @@ fn lower_field(
     nullable~,
     unit~,
     declared_roles~,
+    key=lower_optional_bool(obj, "key", f_ptr),
+    time=lower_optional_profile_object(obj, "time", f_ptr),
   )
 }
 
@@ -1348,6 +1378,21 @@ fn lower_dataset(
     }
   }
 
+  let group_identity = lower_optional_profile_object(
+    obj, "group_identity", ds_ptr,
+  )
+  let samples : @model.Fact[@model.ProfilePayload] = match obj.get("samples") {
+    None => @model.Fact::unavailable(@model.UnavailableReason::Omitted, at~)
+    Some(value) => {
+      let ptr = @diagnostic.pointer_child(ds_ptr, "samples")
+      ignore(expect_array(value, ptr))
+      @model.Fact::known(
+        profile_payload(value, ptr),
+        at=@model.EvidencePaths::single(ptr),
+      )
+    }
+  }
+
   let fields : @model.Listing[@model.Field] = match obj.get("fields") {
     None =>
       @model.Listing::unavailable(reason=@model.UnavailableReason::Omitted, at~)
@@ -1422,6 +1467,8 @@ fn lower_dataset(
     fields~,
     dimensions~,
     measures~,
+    group_identity~,
+    samples~,
   )
 }
 

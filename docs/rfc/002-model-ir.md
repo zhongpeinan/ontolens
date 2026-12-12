@@ -99,8 +99,8 @@ Each of the three root collections is a `Listing`. Each record has a required `i
 
 | Record | Observations | Child listings |
 |---|---|---|
-| Dataset | Public symbol, kind, source, subjects, ordered grain, scope, parent reference, clock | Fields, dimensions, measures |
-| Field | Physical column, logical type, storage type, nullability, unit, declared roles | None |
+| Dataset | Public symbol, kind, source, subjects, ordered grain, scope, parent reference, clock, optional group identity and samples facts | Fields, dimensions, measures |
+| Field | Physical column, logical type, storage type, nullability, unit, declared roles, optional key and time facts | None |
 | Dimension | Public symbol, source field, output type, groupable, filterable, projectable, operator set, UTC bucket | None |
 | Measure | Public symbol, anchor, aggregation, sampling and statistics | None |
 | Relation | From and to datasets, both endpoint cardinalities, key, guard, endpoint roles | None |
@@ -244,7 +244,7 @@ The Node.js host reads exactly one `telora.build.information` section without in
 
 | Source | Use | Do not infer |
 |---|---|---|
-| `dataset` instructions | Source fields, physical mappings, grain, scope, and type descriptors | Every field is publicly queryable |
+| `dataset` instructions | Source fields, physical mappings, grain, scope, type descriptors, grouping identity, sample declarations, field key flags and time descriptors | Every field is publicly queryable |
 | `capabilities.dimensions` and `measures` | Public IDs, bindings, operations, and statistics | An absent capability is false |
 | `capabilities.relations` | Published relationship graph, keys, guards, cardinalities | A declared bound holds for all stored rows |
 | `capabilities.links` | Traversal references, direction and guard | A pair of endpoint edges implies traversal support |
@@ -252,6 +252,8 @@ The Node.js host reads exactly one `telora.build.information` section without in
 | Generation contract, separate profile | Column-level observations with explicit coverage limits | Completeness of the Wasm graph |
 
 Do not union the two relation arrays. Use supplemental roles only for unambiguous matches by ID and compatible endpoints. Retain alternative choices as declaration evidence, not additional graph nodes. The adapter must verify the publisher's enumeration guarantee before marking any listing complete; the observed counts in Section 1.2 are insufficient.
+
+Telora group identity, samples, and field time retain their profile-tagged payloads. Each fact cites its published value. An omitted property cites its containing record with the `omitted` reason. Explicit `null` for group identity or time records known absence. An empty samples array records a known empty value. Older IR snapshots can omit these facts and the field key fact.
 
 Input is untrusted. Bound section size, record count and expression depth before recursive processing. Exceeding a limit aborts decoding with a resource error rather than truncating a collection. Snapshots may expose schema names and literals; CI should publish selected diagnostics rather than entire snapshots by default.
 

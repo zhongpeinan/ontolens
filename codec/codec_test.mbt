@@ -30,6 +30,17 @@ test "round-trip preserves unavailable reasons, known null vs omitted, reversed 
   let f2 = @model.FieldRef::new(dataset_id="a", local_id="k2")
   let f_b = @model.FieldRef::new(dataset_id="b", local_id="id")
   let ty = @model.TypeDescriptor::nominal("string")
+  let time = @model.ProfilePayload::new(
+    profile="fixture/v1",
+    raw=@model.JsonValue::object([
+      ("encoding", @model.JsonValue::string("Rfc3339Text")),
+      ("semantics", @model.JsonValue::string("Utc")),
+    ]),
+  )
+  let samples = @model.ProfilePayload::new(
+    profile="fixture/v1",
+    raw=@model.JsonValue::array([]),
+  )
 
   let make_field = (id : @model.FieldRef, col : @model.Fact[String?]) => {
     @model.Field::new(
@@ -42,6 +53,8 @@ test "round-trip preserves unavailable reasons, known null vs omitted, reversed 
       nullable=@model.Fact::known(false, at=at_a),
       unit=@model.Fact::unavailable(@model.UnavailableReason::Omitted, at=at_a),
       declared_roles=@model.Fact::known(@model.TokenSet::empty(), at=at_a),
+      key=@model.Fact::known(false, at=at_a),
+      time=@model.Fact::known(Some(time), at=at_a),
     )
   }
 
@@ -75,6 +88,8 @@ test "round-trip preserves unavailable reasons, known null vs omitted, reversed 
     ),
     dimensions=@model.Listing::complete([], at=at_a),
     measures=@model.Listing::complete([], at=at_a),
+    group_identity=@model.Fact::known(None, at=ev("/dataset/group_identity")),
+    samples=@model.Fact::known(samples, at=ev("/dataset/samples")),
   )
 
   let ds_b = @model.Dataset::new(

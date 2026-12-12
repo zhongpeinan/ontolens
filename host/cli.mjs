@@ -59,12 +59,12 @@ function formatEvidence(paths) {
   return paths.length ? paths.map(formatJson).join(", ") : "(none)";
 }
 
-function formatListing(label, listing) {
-  const { count, coverage, reason, at, items } = listing;
+function formatListing(label, listing, itemLines = listing.items.map((id) => `  ${displayString(id.at(-1))}`)) {
+  const { count, coverage, reason, at } = listing;
   const detail = reason === null ? coverage : `${coverage}, ${reason}`;
   return [
     `${label}: ${count} observed (coverage: ${detail})`,
-    ...items.map((id) => `  ${displayString(id.at(-1))}`),
+    ...itemLines,
     `  Evidence: ${formatEvidence(at)}`,
   ];
 }
@@ -100,21 +100,28 @@ function formatExpression(value, indent = "    ") {
   return [`${indent}${formatPredicate(value)}`];
 }
 
-function formatFact(label, fact, expression = false) {
+function formatFact(label, fact, { expression = false, profile = false, indent = "  " } = {}) {
+  if (fact === undefined) return [];
   const lines = [];
+  const evidenceIndent = `${indent}  `;
   if (fact.state === "unavailable") {
-    lines.push(`  ${label}: unavailable (${fact.reason})`);
-  } else if (expression && fact.value?.inputs) {
-    lines.push(`  ${label}:`, ...formatExpression(fact.value));
+    lines.push(`${indent}${label}: unavailable (${fact.reason})`);
   } else {
-    const value = expression && fact.value !== null
-      ? formatPredicate(fact.value)
-      : (typeof fact.value === "string" ? displayString(fact.value) : formatJson(fact.value));
-    lines.push(`  ${label}: ${value}`);
+    const value = profile && fact.value !== null ? fact.value.raw : fact.value;
+    if (expression && value?.inputs) {
+      lines.push(`${indent}${label}:`, ...formatExpression(value, evidenceIndent));
+    } else if (profile && Array.isArray(value) && value.length > 0) {
+      lines.push(`${indent}${label}:`, ...value.map((item) => `${evidenceIndent}${formatJson(item)}`));
+    } else {
+      const detail = expression && value !== null
+        ? formatPredicate(value)
+        : (typeof value === "string" ? displayString(value) : formatJson(value));
+      lines.push(`${indent}${label}: ${detail}`);
+    }
   }
-  lines.push(`    Evidence: ${formatEvidence(fact.at)}`);
+  lines.push(`${evidenceIndent}Evidence: ${formatEvidence(fact.at)}`);
   for (const [pointer, paths] of Object.entries(fact.origins ?? {})) {
-    lines.push(`    Origin ${formatJson(pointer)}: ${formatEvidence(paths)}`);
+    lines.push(`${evidenceIndent}Origin ${formatJson(pointer)}: ${formatEvidence(paths)}`);
   }
   return lines;
 }
@@ -147,12 +154,19 @@ function formatInspection(inspection) {
   }
 
   if (kind === "entity") {
+    const fields = record.fields.items.flatMap((field) => [
+      `  ${displayString(field.id.at(-1))}`,
+      ...formatFact("Key", field.key, { indent: "    " }),
+      ...formatFact("Time", field.time, { indent: "    ", profile: true }),
+    ]);
     return lines.concat(
       formatFact("Symbol", record.symbol),
       formatFact("Kind", record.kind),
       formatFact("Source", record.source),
       formatFact("Grain", record.grain),
-      formatListing("Fields", inspection.fields),
+      formatFact("Group identity", record.group_identity, { profile: true }),
+      formatFact("Samples", record.samples, { profile: true }),
+      formatListing("Fields", inspection.fields, fields),
       formatListing("Dimensions", inspection.dimensions),
       formatListing("Measures", inspection.measures),
       formatListing("Incoming", inspection.incoming),
@@ -164,8 +178,8 @@ function formatInspection(inspection) {
     formatFact("To", record.to),
     formatFact("From cardinality", record.from_cardinality),
     formatFact("To cardinality", record.to_cardinality),
-    formatFact("Key", record.key, true),
-    formatFact("Guard", record.guard, true),
+    formatFact("Key", record.key, { expression: true }),
+    formatFact("Guard", record.guard, { expression: true }),
     formatFact("From role", record.from_role),
     formatFact("To role", record.to_role),
   );

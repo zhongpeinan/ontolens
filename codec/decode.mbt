@@ -453,6 +453,22 @@ fn[T] decode_nullable(
 }
 
 ///|
+fn[T] decode_optional_fact(
+  obj : Map[String, Json],
+  key : String,
+  path : @model.JsonPointer,
+  decode_value : (Json, @model.JsonPointer) -> T raise DecodeFail,
+) -> @model.Fact[T]? raise DecodeFail {
+  match obj.get(key) {
+    Some(json) =>
+      Some(
+        decode_fact(json, @diagnostic.pointer_child(path, key), decode_value),
+      )
+    None => None
+  }
+}
+
+///|
 fn decode_origins(
   json : Json,
   path : @model.JsonPointer,
@@ -878,6 +894,10 @@ fn decode_field(
   })
   let (roles_j, roles_p) = require_field(obj, "declared_roles", path)
   let declared_roles = decode_fact(roles_j, roles_p, decode_token_set)
+  let key = decode_optional_fact(obj, "key", path, expect_bool)
+  let time = decode_optional_fact(obj, "time", path, (j, p) => {
+    decode_nullable(j, p, decode_profile_payload)
+  })
   @model.Field::new(
     id~,
     persistent_id~,
@@ -888,6 +908,8 @@ fn decode_field(
     nullable~,
     unit~,
     declared_roles~,
+    key?,
+    time?,
   )
 }
 
@@ -917,17 +939,7 @@ fn decode_dimension(
   let groupable = decode_fact(grp_j, grp_p, expect_bool)
   let (flt_j, flt_p) = require_field(obj, "filterable", path)
   let filterable = decode_fact(flt_j, flt_p, expect_bool)
-  let computed = match obj.get("computed") {
-    Some(value) =>
-      Some(
-        decode_fact(
-          value,
-          @diagnostic.pointer_child(path, "computed"),
-          expect_bool,
-        ),
-      )
-    None => None
-  }
+  let computed = decode_optional_fact(obj, "computed", path, expect_bool)
   let (prj_j, prj_p) = require_field(obj, "projectable", path)
   let projectable = decode_fact(prj_j, prj_p, expect_bool)
   let (ops_j, ops_p) = require_field(obj, "operators", path)
@@ -1067,6 +1079,12 @@ fn decode_dataset(
   let clock = decode_fact(clk_j, clk_p, (j, p) => {
     decode_nullable(j, p, decode_profile_payload)
   })
+  let group_identity = decode_optional_fact(obj, "group_identity", path, (j, p) => {
+    decode_nullable(j, p, decode_profile_payload)
+  })
+  let samples = decode_optional_fact(
+    obj, "samples", path, decode_profile_payload,
+  )
   let (fields_j, fields_p) = require_field(obj, "fields", path)
   let fields = decode_listing(fields_j, fields_p, decode_field)
   let (dims_j, dims_p) = require_field(obj, "dimensions", path)
@@ -1088,6 +1106,8 @@ fn decode_dataset(
     fields~,
     dimensions~,
     measures~,
+    group_identity?,
+    samples?,
   )
 }
 
