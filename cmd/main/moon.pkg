@@ -1,0 +1,5 @@
+import {
+  "zhongpeinan/ontolens" @lib,
+}
+
+pkgtype(kind: "executable")
