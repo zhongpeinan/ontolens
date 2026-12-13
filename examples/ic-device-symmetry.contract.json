@@ -1,0 +1,429 @@
+{
+  "format": "ontolens.contract",
+  "version": 1,
+  "roles": [
+    {
+      "id": "device_families",
+      "required_subjects": [
+        "network_device",
+        "pon_device",
+        "server_device",
+        "source_FCSwitchDevice",
+        "storage_device",
+        "port"
+      ],
+      "exclusions": [
+        "port"
+      ],
+      "bindings": [
+        {
+          "dataset": "network_device",
+          "identity": {
+            "field": "id",
+            "subject_entity": "Device",
+            "reference_type": "icloud_model/typed/inventory::NetworkDeviceById",
+            "filter_dimension": "device_id"
+          },
+          "properties": [
+            {
+              "role": "manufacturer",
+              "field": "manufacturer",
+              "dimension": "device_manufacturer"
+            }
+          ],
+          "endpoints": {
+            "hub": "physical_link",
+            "a_role": "a_device",
+            "z_role": "z_device",
+            "a_field": "a_ne_res_id",
+            "z_field": "z_ne_res_id",
+            "a_relation": "physical_link_a_device",
+            "z_relation": "physical_link_z_device",
+            "attached_relation": "physical_link_attached_device",
+            "hub_key_type": "[\"ontology/semantic_model::Reference\",[\"String\"]]",
+            "reversible": false,
+            "link_id": "physical_link_peer_device"
+          }
+        },
+        {
+          "dataset": "pon_device",
+          "identity": {
+            "field": "id",
+            "subject_entity": "PonElement",
+            "reference_type": "icloud_model/typed/pon_device::PonElementById",
+            "filter_dimension": "pon_id"
+          },
+          "properties": [
+            {
+              "role": "manufacturer",
+              "field": "raw_manufacturer",
+              "dimension": "manufacturer"
+            }
+          ],
+          "endpoints": {
+            "hub": "physical_link",
+            "a_role": "a_pon",
+            "z_role": "z_pon",
+            "a_field": "a_ne_res_id",
+            "z_field": "z_ne_res_id",
+            "a_relation": "source_EntPonElementAssociationEnterprisePhysicalLink_a",
+            "z_relation": "source_EntPonElementAssociationEnterprisePhysicalLink_z",
+            "attached_relation": "pon_device_attached_link",
+            "hub_key_type": "[\"ontology/semantic_model::Reference\",[\"String\"]]",
+            "reversible": true
+          }
+        },
+        {
+          "dataset": "server_device",
+          "identity": {
+            "field": "id",
+            "subject_entity": "Server",
+            "reference_type": "icloud_model/typed/server::ServerById",
+            "filter_dimension": "id"
+          },
+          "properties": [
+            {
+              "role": "manufacturer",
+              "field": "manufacturer",
+              "dimension": "server_manufacturer"
+            }
+          ],
+          "endpoints": {
+            "hub": "physical_link",
+            "a_role": "a_server",
+            "z_role": "z_server",
+            "a_field": "a_ne_res_id",
+            "z_field": "z_ne_res_id",
+            "a_relation": "source_PhysicalServer_EnterprisePhysicalLink_a",
+            "z_relation": "source_PhysicalServer_EnterprisePhysicalLink_z",
+            "attached_relation": "physical_link_attached_server",
+            "hub_key_type": "[\"ontology/semantic_model::Reference\",[\"String\"]]",
+            "reversible": true
+          }
+        },
+        {
+          "dataset": "source_FCSwitchDevice",
+          "identity": {
+            "field": "raw_id",
+            "subject_entity": "FcSwitch",
+            "reference_type": "icloud_model/typed/fc_switch::FcSwitchById",
+            "filter_dimension": "id"
+          },
+          "properties": [
+            {
+              "role": "manufacturer",
+              "field": "raw_manufacturer",
+              "dimension": "manufacturer"
+            }
+          ],
+          "endpoints": {
+            "hub": "physical_link",
+            "a_role": "fc_a_reference",
+            "z_role": "fc_z_reference",
+            "a_field": "a_ne_res_id",
+            "z_field": "z_ne_res_id",
+            "a_relation": "source_FCSwitchDevice_EnterprisePhysicalLink_a",
+            "z_relation": "source_FCSwitchDevice_EnterprisePhysicalLink_z",
+            "attached_relation": "fc_switch_attached_link",
+            "hub_key_type": "[\"ontology/semantic_model::Reference\",[\"String\"]]",
+            "reversible": true
+          }
+        },
+        {
+          "dataset": "storage_device",
+          "identity": {
+            "field": "id",
+            "subject_entity": "StorageDevice",
+            "reference_type": "icloud_model/typed/storage::StorageById",
+            "filter_dimension": "storage_device_id"
+          },
+          "properties": [
+            {
+              "role": "manufacturer",
+              "field": "raw_manufacturer",
+              "dimension": "manufacturer"
+            },
+            {
+              "role": "storage_pool"
+            }
+          ],
+          "endpoints": {
+            "hub": "physical_link",
+            "a_role": "a_storage",
+            "z_role": "z_storage",
+            "a_field": "a_ne_res_id",
+            "z_field": "z_ne_res_id",
+            "a_relation": "source_HuaweiStorageDevice_EnterprisePhysicalLink_a",
+            "z_relation": "source_HuaweiStorageDevice_EnterprisePhysicalLink_z",
+            "attached_relation": "storage_device_attached_link",
+            "hub_key_type": "[\"ontology/semantic_model::Reference\",[\"String\"]]",
+            "reversible": true
+          },
+          "extensions": [
+            "storage_pool"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "port_endpoint_control",
+      "required_subjects": [
+        "port"
+      ],
+      "bindings": [
+        {
+          "dataset": "port",
+          "identity": {
+            "field": "id",
+            "subject_entity": "Port",
+            "reference_type": "icloud_model/typed/port::PortById",
+            "filter_dimension": "port_id"
+          },
+          "endpoints": {
+            "hub": "physical_link",
+            "a_role": "a_port_dn",
+            "z_role": "z_port_dn",
+            "a_field": "a_port_dn",
+            "z_field": "z_port_dn",
+            "a_relation": "source_EnterpriseNetworkLTP_EnterprisePhysicalLink_a",
+            "z_relation": "source_EnterpriseNetworkLTP_EnterprisePhysicalLink_z",
+            "attached_relation": "network_port_attached_link",
+            "hub_key_type": "[\"ontology/semantic_model::Reference\",[\"icloud_model/typed/port::PortById\"]]",
+            "reversible": true
+          }
+        }
+      ]
+    },
+    {
+      "id": "network_peer_links",
+      "required_subjects": [
+        "network_device"
+      ],
+      "bindings": [
+        {
+          "dataset": "network_device",
+          "identity": {
+            "field": "id",
+            "subject_entity": "Device",
+            "reference_type": "icloud_model/typed/inventory::NetworkDeviceById",
+            "filter_dimension": "device_id"
+          },
+          "endpoints": {
+            "hub": "physical_link",
+            "a_role": "a_device",
+            "z_role": "z_device",
+            "a_field": "a_ne_res_id",
+            "z_field": "z_ne_res_id",
+            "a_relation": "physical_link_a_device",
+            "z_relation": "physical_link_z_device",
+            "attached_relation": "physical_link_attached_device",
+            "hub_key_type": "[\"ontology/semantic_model::Reference\",[\"String\"]]",
+            "reversible": false,
+            "link_id": "physical_link_peer_device"
+          }
+        }
+      ]
+    },
+    {
+      "id": "network_downstream_links",
+      "required_subjects": [
+        "network_device"
+      ],
+      "bindings": [
+        {
+          "dataset": "network_device",
+          "identity": {
+            "field": "id",
+            "subject_entity": "Device",
+            "reference_type": "icloud_model/typed/inventory::NetworkDeviceById",
+            "filter_dimension": "device_id"
+          },
+          "endpoints": {
+            "hub": "physical_link",
+            "a_role": "a_device",
+            "z_role": "z_device",
+            "a_field": "a_ne_res_id",
+            "z_field": "z_ne_res_id",
+            "a_relation": "physical_link_a_device",
+            "z_relation": "physical_link_z_device",
+            "attached_relation": "physical_link_attached_device",
+            "hub_key_type": "[\"ontology/semantic_model::Reference\",[\"String\"]]",
+            "reversible": false,
+            "link_id": "physical_link_downstream_device"
+          }
+        }
+      ]
+    }
+  ],
+  "rules": [
+    {
+      "id": "01_device_identity",
+      "role": "device_families",
+      "kind": "device_identity",
+      "canonical_field": "id",
+      "canonical_column": "id",
+      "canonical_filter_dimension": "id",
+      "expected_key_arity": 1,
+      "require_non_null": true,
+      "require_subject_anchor": true,
+      "require_filter_dimension": true,
+      "enforce_canonical_name": false,
+      "required": true
+    },
+    {
+      "id": "02_device_identity_naming",
+      "role": "device_families",
+      "kind": "device_identity",
+      "canonical_field": "id",
+      "canonical_column": "id",
+      "canonical_filter_dimension": "id",
+      "expected_key_arity": 1,
+      "require_non_null": true,
+      "require_subject_anchor": true,
+      "require_filter_dimension": false,
+      "enforce_canonical_name": true,
+      "required": false
+    },
+    {
+      "id": "03_manufacturer_property",
+      "role": "device_families",
+      "kind": "device_property",
+      "property_role": "manufacturer",
+      "expected_type": "String",
+      "expected_output_type": "Text",
+      "require_groupable": true,
+      "require_filterable": true,
+      "require_projectable": true,
+      "required_operators": [
+        "Eq",
+        "Ne",
+        "Contains",
+        "NotContains",
+        "StartsWith",
+        "EndsWith"
+      ],
+      "canonical_field": "manufacturer",
+      "canonical_dimension": "manufacturer",
+      "enforce_canonical_name": false,
+      "required": true
+    },
+    {
+      "id": "04_manufacturer_naming",
+      "role": "device_families",
+      "kind": "device_property",
+      "property_role": "manufacturer",
+      "canonical_field": "manufacturer",
+      "canonical_dimension": "manufacturer",
+      "enforce_canonical_name": true,
+      "required": false
+    },
+    {
+      "id": "05_endpoint_binding",
+      "role": "device_families",
+      "kind": "endpoint_binding",
+      "hub": "physical_link",
+      "scope": "published",
+      "expected_a_field": "a_ne_res_id",
+      "expected_z_field": "z_ne_res_id",
+      "expected_hub_key_type": "[\"ontology/semantic_model::Reference\",[\"String\"]]",
+      "expected_hub_cardinality": "zero_or_more",
+      "expected_participant_cardinality": "zero_or_one",
+      "allow_reverse_orientation": true
+    },
+    {
+      "id": "06_attached_equivalence",
+      "role": "device_families",
+      "kind": "attached_equivalence",
+      "hub": "physical_link",
+      "scope": "published",
+      "forbid_duplicate_branches": true,
+      "require_reversible_for_flip": true
+    },
+    {
+      "id": "07_query_group_manufacturer",
+      "role": "device_families",
+      "kind": "query_substitution",
+      "template": "group_by_property",
+      "property_role": "manufacturer",
+      "expected_output_type": "Text",
+      "required_operators": [
+        "Eq",
+        "Ne",
+        "Contains",
+        "NotContains",
+        "StartsWith",
+        "EndsWith"
+      ]
+    },
+    {
+      "id": "08_query_incident_links",
+      "role": "device_families",
+      "kind": "query_substitution",
+      "template": "incident_links",
+      "hub": "physical_link",
+      "scope": "published",
+      "require_attached": true
+    },
+    {
+      "id": "network_downstream_direction",
+      "role": "network_downstream_links",
+      "kind": "endpoint_binding",
+      "hub": "physical_link",
+      "scope": "published",
+      "expected_a_field": "a_ne_res_id",
+      "expected_z_field": "z_ne_res_id",
+      "expected_direction": "a_to_z",
+      "expected_link_guard": {
+        "field": "direction",
+        "operator": "Eq",
+        "input": "unidirectional"
+      }
+    },
+    {
+      "id": "network_peer_direction",
+      "role": "network_peer_links",
+      "kind": "endpoint_binding",
+      "hub": "physical_link",
+      "scope": "published",
+      "expected_a_field": "a_ne_res_id",
+      "expected_z_field": "z_ne_res_id",
+      "expected_direction": "undirected",
+      "expected_link_guard": {
+        "field": "direction",
+        "operator": "Eq",
+        "input": "bidirectional"
+      }
+    },
+    {
+      "id": "port_attached_equivalence",
+      "role": "port_endpoint_control",
+      "kind": "attached_equivalence",
+      "hub": "physical_link",
+      "scope": "published",
+      "forbid_duplicate_branches": true,
+      "require_reversible_for_flip": true
+    },
+    {
+      "id": "port_endpoint_binding",
+      "role": "port_endpoint_control",
+      "kind": "endpoint_binding",
+      "hub": "physical_link",
+      "scope": "published",
+      "expected_a_field": "a_port_dn",
+      "expected_z_field": "z_port_dn",
+      "expected_hub_key_type": "[\"ontology/semantic_model::Reference\",[\"icloud_model/typed/port::PortById\"]]",
+      "expected_hub_cardinality": "zero_or_more",
+      "expected_participant_cardinality": "zero_or_one",
+      "allow_reverse_orientation": true
+    },
+    {
+      "id": "port_query_incident_links",
+      "role": "port_endpoint_control",
+      "kind": "query_substitution",
+      "template": "incident_links",
+      "hub": "physical_link",
+      "scope": "published",
+      "require_attached": true
+    }
+  ]
+}

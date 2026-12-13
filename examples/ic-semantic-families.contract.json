@@ -1,0 +1,28 @@
+{
+  "format": "ontolens.contract",
+  "version": 1,
+  "roles": [
+    {
+      "id": "manufactured",
+      "required_subjects": ["network_device", "source_FCSwitchDevice"],
+      "bindings": [
+        {"dataset": "network_device", "properties": [{"role": "maker", "field": "manufacturer", "dimension": "device_manufacturer"}]},
+        {"dataset": "source_FCSwitchDevice", "properties": [{"role": "maker", "field": "raw_manufacturer", "dimension": "manufacturer"}]}
+      ]
+    },
+    {
+      "id": "sampled",
+      "required_subjects": ["device_kpi", "server_kpi"],
+      "bindings": [
+        {"dataset": "device_kpi", "clock_dimension": "device_kpi_ts_raw", "properties": [{"role": "sample_time", "field": "ts", "dimension": "device_kpi_ts_raw"}]},
+        {"dataset": "server_kpi", "clock_dimension": "server_kpi_ts_raw", "properties": [{"role": "sample_time", "field": "ts", "dimension": "server_kpi_ts_raw"}]}
+      ]
+    }
+  ],
+  "rules": [
+    {"id": "maker_filter", "role": "manufactured", "kind": "device_property", "property_role": "maker", "require_filterable": true, "required_operators": ["Eq"]},
+    {"id": "time_filter", "role": "sampled", "kind": "device_property", "property_role": "sample_time", "require_filterable": true, "required_operators": ["Eq"]},
+    {"id": "maker_group", "role": "manufactured", "kind": "device_property", "property_role": "maker", "require_groupable": true},
+    {"id": "clock", "role": "sampled", "kind": "kpi_clock", "required_operators": ["Eq", "Ne", "Gt", "Ge", "Lt", "Le"]}
+  ]
+}
