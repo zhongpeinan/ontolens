@@ -108,6 +108,20 @@ affected this comparison. All 8 vendor and 15 clock findings agreed,
 including 5 vendor and 6 clock failures. The reference carries the digest
 of the mapped OntoLens contract and the shared artifact digest.
 
+## Verify device substitution
+
+The [device contract](examples/ic-device-symmetry.contract.json) checks five
+families and a separate port control. See the [IC inventory and execution
+report](docs/reports/v0.4-device-symmetry-inventory.md) for digest-specific
+results, reproduction commands and opt-in DARI execution on synthetic rows.
+
+```sh
+moon build --target js
+node conformance/device_inventory.mjs model.wasm
+bin/ontolens lint model.wasm --contract examples/ic-device-symmetry.contract.json
+node --test host/device_symmetry.test.mjs conformance/device_symmetry.test.mjs
+```
+
 ## Development workflow
 
 From the repository root:
