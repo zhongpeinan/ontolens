@@ -55,6 +55,16 @@ pub fn evaluate(
               eval_tenant_lineage(index, rule, subject, binding)
             SampleStatistics(_) =>
               eval_sample_statistics(index, rule, subject, binding)
+            DeviceIdentity(_) =>
+              eval_device_identity(index, rule, subject, binding)
+            DeviceProperty(_) =>
+              eval_device_property(index, rule, subject, binding)
+            EndpointBinding(_) =>
+              eval_endpoint_binding(index, rule, subject, binding)
+            AttachedEquivalence(_) =>
+              eval_attached_equivalence(index, rule, subject, binding)
+            QuerySubstitution(_) =>
+              eval_query_substitution(index, rule, subject, binding)
           }
           let evidence = finding.evidence.iter().collect()
           evidence.push(evidence_contract(rule.at))
